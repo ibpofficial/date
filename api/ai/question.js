@@ -1,3 +1,33 @@
+const FALLBACK_QUESTIONS = [
+  {
+    question: 'You and your partner both had an exhausting week and disagree on whether to go out or stay in. What happens?',
+    options: [
+      'Split the evening: short walk out, then cozy night in.',
+      'Let whoever had the tougher week pick.',
+      'Stay in tonight and plan tomorrow properly.',
+      'Take 20 minutes to decompress separately first.',
+    ],
+  },
+  {
+    question: 'Someone you are dating forgets an important small detail you mentioned twice. How do you react?',
+    options: [
+      'Bring it up lightly and see how they respond.',
+      'Notice it quietly and watch if it becomes a pattern.',
+      'Assume they were distracted and let it go.',
+      'Tell them directly why small details matter to me.',
+    ],
+  },
+  {
+    question: 'You notice your partner is quieter than usual at dinner with your friends. What do you do?',
+    options: [
+      'Check in privately with a gentle touch or quick text.',
+      'Pull them into a topic they love.',
+      'Give them space until we leave, then ask how they feel.',
+      'Ask openly if they want to head out early.',
+    ],
+  },
+];
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -5,7 +35,8 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: 'GEMINI_API_KEY is not configured' });
+    const pick = FALLBACK_QUESTIONS[Math.floor(Math.random() * FALLBACK_QUESTIONS.length)];
+    return res.status(200).json(pick);
   }
 
   const category = req.body?.category || 'emotional_intelligence';
@@ -24,19 +55,14 @@ export default async function handler(req, res) {
       }
     );
 
-    if (!response.ok) {
-      return res.status(502).json({ error: 'Upstream AI error' });
-    }
-
+    if (!response.ok) throw new Error('Upstream error');
     const data = await response.json();
     const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const match = raw.match(/\{[\s\S]*\}/);
-    if (!match) {
-      return res.status(502).json({ error: 'Invalid AI response format' });
-    }
-
+    if (!match) throw new Error('Invalid JSON');
     return res.status(200).json(JSON.parse(match[0]));
   } catch {
-    return res.status(500).json({ error: 'Failed to generate question' });
+    const pick = FALLBACK_QUESTIONS[Math.floor(Math.random() * FALLBACK_QUESTIONS.length)];
+    return res.status(200).json(pick);
   }
 }
