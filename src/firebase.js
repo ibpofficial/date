@@ -12,7 +12,19 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-export const db = getDatabase(app);
+let auth = null;
+let googleProvider = null;
+let db = null;
+
+if (firebaseConfig.apiKey && firebaseConfig.projectId) {
+  try {
+    const app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    googleProvider = new GoogleAuthProvider();
+    db = getDatabase(app);
+  } catch (err) {
+    console.warn('Firebase initialization skipped:', err);
+  }
+}
+
+export { auth, googleProvider, db };

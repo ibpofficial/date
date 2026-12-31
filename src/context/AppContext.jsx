@@ -14,6 +14,10 @@ export function AppProvider({ children }) {
   const [reports, setReports] = useState([]);
 
   useEffect(() => {
+    if (!auth) {
+      setAuthLoading(false);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setUser((prev) => ({
@@ -33,6 +37,9 @@ export function AppProvider({ children }) {
   }, []);
 
   const signInWithGoogle = async () => {
+    if (!auth || !googleProvider) {
+      throw new Error('Firebase env vars are not set on this deployment. Add VITE_FIREBASE_* in Vercel or use Admin Skip.');
+    }
     const result = await signInWithPopup(auth, googleProvider);
     const fbUser = result.user;
     setUser((prev) => ({
@@ -64,7 +71,7 @@ export function AppProvider({ children }) {
 
   const logout = async () => {
     try {
-      await signOut(auth);
+      if (auth) await signOut(auth);
     } catch {
       // Ignore if signed in via admin skip
     }
