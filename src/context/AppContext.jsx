@@ -1,5 +1,11 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signOut,
+} from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
 import { INITIAL_CHATS, INITIAL_USER } from '../data/demoData';
 
@@ -18,6 +24,7 @@ export function AppProvider({ children }) {
       setAuthLoading(false);
       return;
     }
+    getRedirectResult(auth).catch(() => {});
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setUser((prev) => ({
@@ -37,20 +44,25 @@ export function AppProvider({ children }) {
   }, []);
 
   const signInWithGoogle = async () => {
-    if (!auth || !googleProvider) {
-      throw new Error('Firebase env vars are not set on this deployment. Add VITE_FIREBASE_* in Vercel or use Admin Skip.');
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const fbUser = result.user;
+      setUser((prev) => ({
+        ...prev,
+        id: fbUser.uid,
+        name: prev.name || fbUser.displayName || '',
+        email: fbUser.email || '',
+        photoURL: fbUser.photoURL || '',
+      }));
+      setIsAuthenticated(true);
+      return fbUser;
+    } catch (err) {
+      if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
+        await signInWithRedirect(auth, googleProvider);
+        return null;
+      }
+      throw err;
     }
-    const result = await signInWithPopup(auth, googleProvider);
-    const fbUser = result.user;
-    setUser((prev) => ({
-      ...prev,
-      id: fbUser.uid,
-      name: prev.name || fbUser.displayName || '',
-      email: fbUser.email || '',
-      photoURL: fbUser.photoURL || '',
-    }));
-    setIsAuthenticated(true);
-    return fbUser;
   };
 
   // Admin-only bypass for quick testing
