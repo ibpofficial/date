@@ -1,0 +1,19 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+backend/.env
+
+# Private server photo storage
+backend/private_originals/
+backend/public_blurred/

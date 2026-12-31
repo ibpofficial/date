@@ -1,0 +1,235 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Fredoka", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --color-bg-base: #F8FAFC;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-elevated: #F1F5F9;
+  --color-accent: #0F172A;
+  --color-accent-hover: #1E293B;
+  --color-gold: #2563EB;
+  --color-iris: #2563EB;
+  --color-text-primary: #0F172A;
+  --color-text-muted: #475569;
+  --color-border-subtle: #E2E8F0;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #F8FAFC;
+    color: #0F172A;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-serif);
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid #0F172A;
+    outline-offset: 2px;
+  }
+}
+
+.joyful-bg {
+  background-color: #F8FAFC;
+}
+
+.glass-accent {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.card-elevated {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+/*
+From Uiverse.io by PriyanshuGupta28 - https://uiverse.io/PriyanshuGupta28/orange-newt-23
+MIT License, Copyright (c) PriyanshuGupta28 (Priyanshu Gupta)
+*/
+.ub-stepper-box {
+  background-color: white;
+  border-radius: 12px;
+  padding: 32px;
+  width: 100%;
+  max-width: 420px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.ub-stepper-step {
+  display: flex;
+  margin-bottom: 32px;
+  position: relative;
+}
+
+.ub-stepper-step:last-of-type {
+  margin-bottom: 0;
+}
+
+.ub-stepper-line {
+  position: absolute;
+  left: 19px;
+  top: 40px;
+  bottom: -32px;
+  width: 2px;
+  background-color: #e2e8f0;
+  z-index: 1;
+}
+
+.ub-stepper-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 16px;
+  z-index: 2;
+  background-color: white;
+  flex-shrink: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.ub-stepper-completed .ub-stepper-circle {
+  background-color: #0f172a;
+  color: white;
+}
+
+.ub-stepper-active .ub-stepper-circle {
+  border: 2px solid #0f172a;
+  color: #0f172a;
+}
+
+.ub-stepper-pending .ub-stepper-circle {
+  border: 2px solid #e2e8f0;
+  color: #94a3b8;
+}
+
+.ub-stepper-content {
+  flex: 1;
+}
+
+.ub-stepper-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.ub-stepper-completed .ub-stepper-title,
+.ub-stepper-active .ub-stepper-title {
+  color: #0f172a;
+}
+
+.ub-stepper-pending .ub-stepper-title {
+  color: #94a3b8;
+}
+
+.ub-stepper-status {
+  font-size: 13px;
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 12px;
+  margin-top: 4px;
+}
+
+.ub-stepper-completed .ub-stepper-status {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.ub-stepper-active .ub-stepper-status {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.ub-stepper-pending .ub-stepper-status {
+  background-color: #f1f5f9;
+  color: #64748b;
+}
+
+.ub-stepper-time {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+.ub-stepper-controls {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 32px;
+}
+
+.ub-stepper-button {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background-color: white;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ub-stepper-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ub-stepper-button-primary {
+  background-color: #0f172a;
+  color: white;
+  border-color: #0f172a;
+}
+
+@keyframes ub-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-18px) rotate(6deg);
+  }
+}
+
+.ub-float-heart {
+  animation-name: ub-float;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

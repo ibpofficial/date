@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "unblur — Real Talk, Real Connection",
+  "short_name": "unblur",
+  "description": "Blind-first, conversation-led dating. Photos stay server-blurred until mutual reveal.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F172A",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
