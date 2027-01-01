@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Lock, ShieldAlert, Send, Unlock, Sparkles, UserMinus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getSparkSuggestions } from '../services/geminiService';
+import { validateSafeText } from '../utils/safetyGuard';
 import {
   detectChatSituation,
   extractVisibleProfileChunks,
@@ -21,6 +22,7 @@ export default function BlindChatPage() {
   const navigate = useNavigate();
   const { user, chats, sendMessage, setSparkConsent, unmatchConnection } = useApp();
   const [draft, setDraft] = useState('');
+  const [sendError, setSendError] = useState('');
   const [showTopicPicker, setShowTopicPicker] = useState(false);
   const [sparkChips, setSparkChips] = useState([]);
   const [sparkLoading, setSparkLoading] = useState(false);
@@ -77,10 +79,23 @@ export default function BlindChatPage() {
 
   const handleSend = async (e) => {
     e.preventDefault();
+    setSendError('');
     if (!draft.trim()) return;
+    const check = validateSafeText(draft, {
+      checkAbuse: user.detectAbuseAndFoulPlay !== false,
+    });
+    if (!check.ok) {
+      setSendError(check.error);
+      return;
+    }
     const text = draft;
     setDraft('');
-    await sendMessage(chat.pairKey, text);
+    try {
+      await sendMessage(chat.pairKey, text);
+    } catch (err) {
+      setDraft(text);
+      setSendError(err?.message || 'Message blocked by safety rules.');
+    }
   };
 
   const handlePickTopic = async (topic) => {
@@ -257,13 +272,22 @@ export default function BlindChatPage() {
       )}
 
       <form onSubmit={handleSend} className="p-3 sm:p-4 border-t border-[#E2E8F0] bg-white flex-shrink-0">
+        {sendError && (
+          <div role="alert" className="max-w-4xl mx-auto mb-2.5 rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs text-red-700 flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+            <span>{sendError}</span>
+          </div>
+        )}
         <div className="max-w-4xl mx-auto flex items-center gap-2.5">
           <label htmlFor="chat-input" className="sr-only">Write a message</label>
           <input
             id="chat-input"
             type="text"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              if (sendError) setSendError('');
+            }}
             placeholder="Write a thoughtful reply..."
             className="flex-1 px-4 py-2.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] min-h-[44px]"
           />

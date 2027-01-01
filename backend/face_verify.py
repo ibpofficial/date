@@ -336,3 +336,48 @@ def ai_icebreaker(
     )
     text = _call_gemini(prompt).strip()
     return {"suggestion": text}
+
+
+class NoHumanCheckRequest(BaseModel):
+    base64: str
+
+
+PROFILE_CASCADE = cv2.CascadeClassifier(
+    cv2.data.haarcascades + "haarcascade_profileface.xml"
+)
+HOG_DETECTOR = cv2.HOGDescriptor()
+HOG_DETECTOR.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
+
+
+@app.post("/api/check-no-human")
+def check_no_human(
+    payload: NoHumanCheckRequest,
+    user: dict = Depends(verify_firebase_token),
+):
+    import base64 as b64
+    enforce_rate_limit(f"no-human:{user['uid']}", max_requests=20, window_sec=60)
+    try:
+        raw = b64.b64decode(payload.base64)
+        arr = np.frombuffer(raw, np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid image payload.")
+
+    if img is None:
+        raise HTTPException(status_code=400, detail="Could not decode image.")
+
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    faces = FACE_CASCADE.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(30, 30))
+    if len(faces) > 0:
+        return {"hasHuman": True, "reason": "Face detected in image."}
+
+    profiles = PROFILE_CASCADE.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(30, 30))
+    if len(profiles) > 0:
+        return {"hasHuman": True, "reason": "Human profile detected in image."}
+
+    resized = cv2.resize(img, (min(640, img.shape[1]), int(img.shape[0] * min(1.0, 640 / max(1, img.shape[1])))))
+    people, _ = HOG_DETECTOR.detectMultiScale(resized, winStride=(8, 8), padding=(8, 8), scale=1.05)
+    if len(people) > 0:
+        return {"hasHuman": True, "reason": "Person detected in image."}
+
+    return {"hasHuman": False, "reason": "No human detected."}

@@ -281,6 +281,26 @@ export default function MatchDetailPage() {
                     &ldquo;{sections.about.bio}&rdquo;
                   </p>
                 )}
+                {profile.likesSummary && (
+                  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">What They Like</p>
+                    <p className="text-sm text-[#0F172A] leading-relaxed">{profile.likesSummary}</p>
+                  </div>
+                )}
+                {Array.isArray(profile.vibeImages) && profile.vibeImages.length > 0 && (
+                  <div className="space-y-2.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                      Their World (No-Human Vibe Gallery)
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {profile.vibeImages.map((img, idx) => (
+                        <div key={img.id || idx} className="aspect-square rounded-xl overflow-hidden border border-[#E2E8F0] bg-white">
+                          <img src={img.dataUrl} alt={`Vibe ${idx + 1}`} className="w-full h-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                   {[
                     { label: 'Gender', value: sections.about.gender },

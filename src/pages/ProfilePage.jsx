@@ -4,8 +4,10 @@ import { ShieldCheck, Lock, Edit3, Eye, EyeOff } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import PhotoManager from '../components/PhotoManager';
 import ProfileAvatarPicker from '../components/ProfileAvatarPicker';
+import VibeGalleryManager from '../components/VibeGalleryManager';
 import { useApp } from '../context/AppContext';
 import { formatProfileSections } from '../utils/profileFormatters';
+import { containsTenDigitNumber } from '../utils/safetyGuard';
 
 function SectionHeader({ title, hidden, onToggle, previewMode }) {
   return (
@@ -31,8 +33,10 @@ export default function ProfilePage() {
   const [editingAbout, setEditingAbout] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [bio, setBio] = useState(user.bio || '');
+  const [likesSummary, setLikesSummary] = useState(user.likesSummary || '');
   const [city, setCity] = useState(user.city || '');
   const [pronouns, setPronouns] = useState(user.pronouns || '');
+  const [aboutError, setAboutError] = useState('');
 
   const hidden = user.hiddenSections || {
     about: false,
@@ -54,8 +58,14 @@ export default function ProfilePage() {
 
   const handleSaveAbout = (e) => {
     e.preventDefault();
+    setAboutError('');
+    if ([bio, likesSummary, city, pronouns].some((f) => containsTenDigitNumber(f))) {
+      setAboutError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
+      return;
+    }
     updateUser({
       bio: bio.trim(),
+      likesSummary: likesSummary.trim(),
       city: city.trim() || user.city,
       pronouns: pronouns.trim(),
     });
@@ -112,12 +122,18 @@ export default function ProfilePage() {
         </div>
 
         {!previewMode && (
-          <ProfileAvatarPicker
-            avatar={user.profileAvatar || ''}
-            isPublic={Boolean(user.profileAvatarPublic)}
-            onChangeAvatar={(next) => updateUser({ profileAvatar: next })}
-            onChangePublic={(nextPub) => updateUser({ profileAvatarPublic: nextPub })}
-          />
+          <div className="space-y-4">
+            <ProfileAvatarPicker
+              avatar={user.profileAvatar || ''}
+              isPublic={Boolean(user.profileAvatarPublic)}
+              onChangeAvatar={(next) => updateUser({ profileAvatar: next })}
+              onChangePublic={(nextPub) => updateUser({ profileAvatarPublic: nextPub })}
+            />
+            <VibeGalleryManager
+              images={user.vibeImages || []}
+              onChange={(nextVibeImages) => updateUser({ vibeImages: nextVibeImages })}
+            />
+          </div>
         )}
 
         {editingAbout && !previewMode && (
@@ -137,9 +153,18 @@ export default function ProfilePage() {
               </div>
             </div>
             <div>
-              <label htmlFor="p-bio" className="block text-xs font-medium text-[#475569] mb-1">About you</label>
-              <textarea id="p-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Write about what matters to you..." className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
+              <label htmlFor="p-bio" className="block text-xs font-medium text-[#475569] mb-1">Description / About You</label>
+              <textarea id="p-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Write about your personality, values, and story..." className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
             </div>
+            <div>
+              <label htmlFor="p-likes" className="block text-xs font-medium text-[#475569] mb-1">What I Like &amp; Passions</label>
+              <textarea id="p-likes" rows={2} value={likesSummary} onChange={(e) => setLikesSummary(e.target.value)} placeholder="e.g. Late-night chai, indie cinema, mountain drives, building cool things..." className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
+            </div>
+            {aboutError && (
+              <p role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                {aboutError}
+              </p>
+            )}
             <div className="flex justify-end">
               <button type="submit" className="px-5 py-2 rounded-lg bg-[#0F172A] text-white text-xs font-semibold min-h-[40px]">
                 Save About Details

@@ -6,6 +6,7 @@ import { useApp } from '../context/AppContext';
 import { auth } from '../firebase';
 import PhotoManager from '../components/PhotoManager';
 import ProfileAvatarPicker from '../components/ProfileAvatarPicker';
+import { containsTenDigitNumber } from '../utils/safetyGuard';
 import {
   FridaySceneScreen,
   SocialBatteryScreen,
@@ -147,6 +148,10 @@ export default function OnboardingPage() {
   const handleScreen0Next = () => {
     if (!name.trim() || !age.trim() || Number(age) < 18 || !city.trim()) {
       setError('Please enter your name, age (18+), and city.');
+      return;
+    }
+    if ([name, city, lookDescription].some((f) => containsTenDigitNumber(f))) {
+      setError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
       return;
     }
     if (!faceStatus?.verified && !faceStatus?.unavailable) {

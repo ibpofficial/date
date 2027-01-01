@@ -1,6 +1,39 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { spawn } from 'node:child_process';
+
+function autoPythonBackendPlugin() {
+  return {
+    name: 'auto-python-backend',
+    configureServer(server) {
+      let pyProc = null;
+      const candidates = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python'];
+
+      const tryStart = (idx) => {
+        if (idx >= candidates.length) return;
+        const bin = candidates[idx];
+        const proc = spawn(bin, ['backend/face_verify.py'], {
+          stdio: 'ignore',
+          windowsHide: true,
+        });
+        proc.on('error', () => tryStart(idx + 1));
+        proc.on('spawn', () => {
+          pyProc = proc;
+          console.log(`[unblur] Python backend started automatically (${bin} backend/face_verify.py)`);
+        });
+      };
+
+      tryStart(0);
+
+      server.httpServer?.once('close', () => {
+        if (pyProc && !pyProc.killed) {
+          pyProc.kill();
+        }
+      });
+    },
+  };
+}
 
 function localApiPlugin() {
   return {
@@ -8,12 +41,15 @@ function localApiPlugin() {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const urlPath = (req.url || '').split('?')[0];
-        if (!urlPath.startsWith('/api/photos/')) return next();
-
         const routeMap = {
           '/api/photos/upload': './api/photos/upload.js',
           '/api/photos/blurred': './api/photos/blurred.js',
           '/api/photos/delete': './api/photos/delete.js',
+          '/api/ai/check-no-human': './api/ai/check-no-human.js',
+          '/api/ai/question': './api/ai/question.js',
+          '/api/ai/icebreaker': './api/ai/icebreaker.js',
+          '/api/auth/send-delete-code': './api/auth/send-delete-code.js',
+          '/api/auth/verify-delete-code': './api/auth/verify-delete-code.js',
         };
         const modPath = routeMap[urlPath];
         if (!modPath) return next();
@@ -51,5 +87,5 @@ function localApiPlugin() {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), localApiPlugin()],
+  plugins: [react(), tailwindcss(), autoPythonBackendPlugin(), localApiPlugin()],
 });

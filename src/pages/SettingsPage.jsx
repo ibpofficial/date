@@ -1,9 +1,42 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, User, Sliders, Bell, Lock, LogOut, Download, Ban, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
+import { ShieldCheck, User, Sliders, Bell, Lock, LogOut, Download, Ban, Trash2, AlertTriangle, Loader2, Sparkles } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { containsTenDigitNumber } from '../utils/safetyGuard';
+
+function ToggleSwitch({ checked, onChange, label, description, highlight = false }) {
+  return (
+    <div
+      className={`flex items-center justify-between gap-4 min-h-[48px] ${
+        highlight
+          ? 'p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]'
+          : 'py-2.5 border-t border-[#E2E8F0] first:border-t-0'
+      }`}
+    >
+      <div>
+        <span className="block text-sm font-medium text-[#0F172A]">{label}</span>
+        {description && <span className="block text-xs text-[#64748B] mt-0.5">{description}</span>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={Boolean(checked)}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-7 w-12 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+          checked ? 'bg-[#0F172A]' : 'bg-[#CBD5E1]'
+        }`}
+      >
+        <span
+          className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform ${
+            checked ? 'translate-x-5' : 'translate-x-0'
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const { user, updateUser, logout, deleteAccount, blockedIds, unblockUser } = useApp();
@@ -23,9 +56,16 @@ export default function SettingsPage() {
   const [isPaused, setIsPaused] = useState(user.isPaused);
   const [hideFromExplore, setHideFromExplore] = useState(Boolean(user.hideFromExplore));
   const [showLastOnline, setShowLastOnline] = useState(user.showLastOnline !== false);
+  const [detectAbuseAndFoulPlay, setDetectAbuseAndFoulPlay] = useState(user.detectAbuseAndFoulPlay !== false);
+  const [blockPhoneNumbers, setBlockPhoneNumbers] = useState(user.blockPhoneNumbers !== false);
+  const [strictNoHumanVibeCheck, setStrictNoHumanVibeCheck] = useState(user.strictNoHumanVibeCheck !== false);
+  const [allowSparkSuggestions, setAllowSparkSuggestions] = useState(user.allowSparkSuggestions !== false);
+  const [profileAvatarPublic, setProfileAvatarPublic] = useState(Boolean(user.profileAvatarPublic));
+  const [hideCityFromPublic, setHideCityFromPublic] = useState(Boolean(user.hideCityFromPublic));
   const [verifiedOnly, setVerifiedOnly] = useState(true);
   const [notifications, setNotifications] = useState(user.notifications);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteText, setDeleteText] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -33,6 +73,11 @@ export default function SettingsPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    setSaveError('');
+    if ([name, city, pronouns, bio].some((field) => containsTenDigitNumber(field))) {
+      setSaveError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
+      return;
+    }
     await updateUser({
       name: name.trim() || user.name,
       city: city.trim() || user.city,
@@ -42,6 +87,12 @@ export default function SettingsPage() {
       isPaused,
       hideFromExplore,
       showLastOnline,
+      detectAbuseAndFoulPlay,
+      blockPhoneNumbers,
+      strictNoHumanVibeCheck,
+      allowSparkSuggestions,
+      profileAvatarPublic,
+      hideCityFromPublic,
       preferences: {
         ...user.preferences,
         ageRange: [Number(minAge), Math.max(Number(minAge), Number(maxAge))],
@@ -185,44 +236,118 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* Privacy & Safety */}
-          <section className="card-elevated rounded-xl p-6 space-y-4">
+          {/* AI Detection & Chat Safety */}
+          <section className="card-elevated rounded-xl p-6 space-y-3">
             <div className="flex items-center gap-2 text-[#0F172A]">
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              <h2 className="font-display text-2xl font-semibold">Privacy &amp; Safety</h2>
+              <Sparkles className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-semibold">AI Detection &amp; Chat Safety</h2>
             </div>
 
-            <label className="flex items-center justify-between gap-4 py-2 min-h-[44px]">
-              <div>
-                <span className="block text-sm font-medium">Pause new pairings</span>
-                <span className="block text-xs text-[#64748B]">Keep active chats open while pausing discovery.</span>
-              </div>
-              <input type="checkbox" checked={isPaused} onChange={(e) => setIsPaused(e.target.checked)} className="w-5 h-5 accent-[#0F172A]" />
-            </label>
+            <ToggleSwitch
+              highlight
+              checked={detectAbuseAndFoulPlay}
+              onChange={(next) => {
+                setDetectAbuseAndFoulPlay(next);
+                updateUser({ detectAbuseAndFoulPlay: next });
+              }}
+              label="Auto-detect abusive language & foul play"
+              description="On by default: blocks abusive words and suspicious scam messages in chat."
+            />
 
-            <label className="flex items-center justify-between gap-4 py-2 border-t border-[#E2E8F0] min-h-[44px]">
-              <div>
-                <span className="block text-sm font-medium">Hide from Explore &amp; Search</span>
-                <span className="block text-xs text-[#64748B]">Temporarily hide your public profile from discovery.</span>
-              </div>
-              <input type="checkbox" checked={hideFromExplore} onChange={(e) => setHideFromExplore(e.target.checked)} className="w-5 h-5 accent-[#0F172A]" />
-            </label>
+            <ToggleSwitch
+              checked={blockPhoneNumbers}
+              onChange={(next) => {
+                setBlockPhoneNumbers(next);
+                updateUser({ blockPhoneNumbers: next });
+              }}
+              label="Block 10-digit mobile numbers"
+              description="Prevents sharing phone numbers in chats and profile fields with unknown users."
+            />
 
-            <label className="flex items-center justify-between gap-4 py-2 border-t border-[#E2E8F0] min-h-[44px]">
-              <div>
-                <span className="block text-sm font-medium">Show last online status</span>
-                <span className="block text-xs text-[#64748B]">Let matches see roughly when you were last active.</span>
-              </div>
-              <input type="checkbox" checked={showLastOnline} onChange={(e) => setShowLastOnline(e.target.checked)} className="w-5 h-5 accent-[#0F172A]" />
-            </label>
+            <ToggleSwitch
+              checked={strictNoHumanVibeCheck}
+              onChange={(next) => {
+                setStrictNoHumanVibeCheck(next);
+                updateUser({ strictNoHumanVibeCheck: next });
+              }}
+              label="AI & Python no-human scan on Vibe Gallery"
+              description="Rejects any imported lifestyle image if a face or person is detected."
+            />
 
-            <label className="flex items-center justify-between gap-4 py-2 border-t border-[#E2E8F0] min-h-[44px]">
-              <div>
-                <span className="block text-sm font-medium">Verified connections only</span>
-                <span className="block text-xs text-[#64748B]">Require Level 2 photo check for incoming requests.</span>
-              </div>
-              <input type="checkbox" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} className="w-5 h-5 accent-[#0F172A]" />
-            </label>
+            <ToggleSwitch
+              checked={allowSparkSuggestions}
+              onChange={(next) => {
+                setAllowSparkSuggestions(next);
+                updateUser({ allowSparkSuggestions: next });
+              }}
+              label="Enable Spark AI conversation helper"
+              description="Suggests openers and topics only when both people opt in inside a chat."
+            />
+          </section>
+
+          {/* Privacy & Visibility */}
+          <section className="card-elevated rounded-xl p-6 space-y-2">
+            <div className="flex items-center gap-2 text-[#0F172A] pb-1">
+              <Lock className="w-4 h-4" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-semibold">Privacy &amp; Visibility</h2>
+            </div>
+
+            <ToggleSwitch
+              checked={profileAvatarPublic}
+              onChange={(next) => {
+                setProfileAvatarPublic(next);
+                updateUser({ profileAvatarPublic: next });
+              }}
+              label="Allow public view of my profile picture"
+              description="When off, your profile image stays private to you only."
+            />
+
+            <ToggleSwitch
+              checked={isPaused}
+              onChange={(next) => {
+                setIsPaused(next);
+                updateUser({ isPaused: next });
+              }}
+              label="Pause new pairings"
+              description="Keep active chats open while pausing discovery."
+            />
+
+            <ToggleSwitch
+              checked={hideFromExplore}
+              onChange={(next) => {
+                setHideFromExplore(next);
+                updateUser({ hideFromExplore: next });
+              }}
+              label="Hide from Explore & Search"
+              description="Temporarily hide your public profile from discovery."
+            />
+
+            <ToggleSwitch
+              checked={hideCityFromPublic}
+              onChange={(next) => {
+                setHideCityFromPublic(next);
+                updateUser({ hideCityFromPublic: next });
+              }}
+              label="Hide approximate city"
+              description="Show only 'Nearby' instead of your city name on public cards."
+            />
+
+            <ToggleSwitch
+              checked={showLastOnline}
+              onChange={(next) => {
+                setShowLastOnline(next);
+                updateUser({ showLastOnline: next });
+              }}
+              label="Show last online status"
+              description="Let matches see roughly when you were last active."
+            />
+
+            <ToggleSwitch
+              checked={verifiedOnly}
+              onChange={setVerifiedOnly}
+              label="Verified connections only"
+              description="Require Level 2 photo check for incoming requests."
+            />
           </section>
 
           {/* Blocked Users */}
@@ -252,8 +377,8 @@ export default function SettingsPage() {
           </section>
 
           {/* Notifications */}
-          <section className="card-elevated rounded-xl p-6 space-y-4">
-            <div className="flex items-center gap-2 text-[#0F172A]">
+          <section className="card-elevated rounded-xl p-6 space-y-2">
+            <div className="flex items-center gap-2 text-[#0F172A] pb-1">
               <Bell className="w-4 h-4" aria-hidden="true" />
               <h2 className="font-display text-2xl font-semibold">Notifications</h2>
             </div>
@@ -264,10 +389,12 @@ export default function SettingsPage() {
               { key: 'revealReady', label: 'Mutual reveal unlocked' },
               { key: 'weeklyDigest', label: 'Weekly compatibility digest' },
             ].map(({ key, label }) => (
-              <label key={key} className="flex items-center justify-between gap-4 py-2 border-t border-[#E2E8F0] first:border-t-0 min-h-[44px]">
-                <span className="text-sm">{label}</span>
-                <input type="checkbox" checked={notifications[key]} onChange={() => toggleNotif(key)} className="w-5 h-5 accent-[#0F172A]" />
-              </label>
+              <ToggleSwitch
+                key={key}
+                checked={notifications[key]}
+                onChange={() => toggleNotif(key)}
+                label={label}
+              />
             ))}
           </section>
 
@@ -309,6 +436,11 @@ export default function SettingsPage() {
             </button>
 
             <div className="flex items-center gap-4">
+              {saveError && (
+                <span role="alert" className="text-xs font-medium text-red-700">
+                  {saveError}
+                </span>
+              )}
               {saved && (
                 <span role="status" className="text-sm font-medium text-[#166534]">
                   Settings saved.

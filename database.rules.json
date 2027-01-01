@@ -65,6 +65,12 @@
         ".read": false,
         ".write": "auth != null"
       }
+    },
+    "deletionFeedback": {
+      "$feedbackId": {
+        ".read": false,
+        ".write": "auth != null"
+      }
     }
   }
 }

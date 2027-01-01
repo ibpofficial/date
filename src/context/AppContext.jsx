@@ -12,6 +12,7 @@ import { get, onValue, push, ref, remove, set, update } from 'firebase/database'
 import { auth, db, googleProvider } from '../firebase';
 import { INITIAL_USER } from '../data/demoData';
 import { toStoredPhotos } from '../utils/photos';
+import { validateSafeText } from '../utils/safetyGuard';
 
 const AppContext =
   (import.meta.env.DEV && globalThis.__UNBLUR_APP_CONTEXT__) ||
@@ -244,8 +245,10 @@ export function AppProvider({ children }) {
         city: user.city || '',
         pronouns: user.pronouns || '',
         bio: user.bio || '',
+        likesSummary: user.likesSummary || '',
         looks: user.looks || {},
         profileAvatar: user.profileAvatarPublic && user.profileAvatar ? user.profileAvatar : null,
+        vibeImages: user.vibeImages || [],
         photoIds: (user.photos || []).map((p) => p.photoId).filter(Boolean),
         psychologyProfile: user.psychologyProfile || {},
         hiddenSections: user.hiddenSections || {
@@ -464,14 +467,18 @@ export function AppProvider({ children }) {
           updates.preferences?.ageRange !== undefined ||
           updates.preferences?.lookingFor !== undefined ||
           updates.profileAvatar !== undefined ||
-          updates.profileAvatarPublic !== undefined
+          updates.profileAvatarPublic !== undefined ||
+          updates.vibeImages !== undefined ||
+          updates.likesSummary !== undefined
         ) {
           const publicPatch = {};
           if (updates.hiddenSections) publicPatch.hiddenSections = updates.hiddenSections;
           if (updates.bio !== undefined) publicPatch.bio = updates.bio;
+          if (updates.likesSummary !== undefined) publicPatch.likesSummary = updates.likesSummary;
           if (updates.city !== undefined) publicPatch.city = updates.city;
           if (updates.pronouns !== undefined) publicPatch.pronouns = updates.pronouns;
           if (updates.hideFromExplore !== undefined) publicPatch.hideFromExplore = updates.hideFromExplore;
+          if (updates.vibeImages !== undefined) publicPatch.vibeImages = updates.vibeImages;
           if (updates.photos !== undefined) publicPatch.photoIds = toStoredPhotos(updates.photos).map((p) => p.photoId);
           // Match-relevant fields must stay in sync, or the other person
           // filters against stale values and you never see each other.
@@ -535,12 +542,14 @@ export function AppProvider({ children }) {
           city: finalData.city || user.city || '',
           pronouns: finalData.pronouns || user.pronouns || '',
           bio: finalData.bio || user.bio || '',
+          likesSummary: finalData.likesSummary || user.likesSummary || '',
           looks: finalData.looks || user.looks || {},
           profileAvatar:
             (finalData.profileAvatarPublic ?? user.profileAvatarPublic) &&
             (finalData.profileAvatar ?? user.profileAvatar)
               ? finalData.profileAvatar ?? user.profileAvatar
               : null,
+          vibeImages: finalData.vibeImages || user.vibeImages || [],
           photoIds: (finalData.photos || user.photos || []).map((p) => p.photoId).filter(Boolean),
           psychologyProfile: finalData.psychologyProfile || user.psychologyProfile || {},
           hiddenSections: user.hiddenSections || {
@@ -605,6 +614,12 @@ export function AppProvider({ children }) {
   const sendMessage = async (pairKey, text) => {
     const trimmed = text.trim();
     if (!trimmed || !db || !user.id) return;
+    const check = validateSafeText(trimmed, {
+      checkAbuse: user.detectAbuseAndFoulPlay !== false,
+    });
+    if (!check.ok) {
+      throw new Error(check.error);
+    }
     const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     await push(ref(db, `chats/${pairKey}/messages`), {
       senderUid: user.id,

@@ -1,7 +1,6 @@
 import { verifyFirebaseToken } from '../_lib/auth.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
-
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+import { readServerEnv } from '../_lib/env.js';
 
 const FALLBACK_QUESTIONS = [
   {
@@ -47,7 +46,8 @@ export default async function handler(req, res) {
     return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = readServerEnv('GEMINI_API_KEY');
+  const GEMINI_MODEL = readServerEnv('GEMINI_MODEL') || 'gemini-2.5-flash';
   if (!apiKey) {
     const pick = FALLBACK_QUESTIONS[Math.floor(Math.random() * FALLBACK_QUESTIONS.length)];
     return res.status(200).json(pick);

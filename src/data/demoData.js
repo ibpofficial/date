@@ -39,6 +39,7 @@ export const INITIAL_USER = {
     weeklyDigest: false,
   },
   isPaused: false,
+  detectAbuseAndFoulPlay: true,
   onboardingComplete: false,
 };
 
