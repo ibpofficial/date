@@ -6,6 +6,7 @@ import OnboardingPage from './pages/OnboardingPage';
 import DashboardPage from './pages/DashboardPage';
 import DmsPage from './pages/DmsPage';
 import ExplorePage from './pages/ExplorePage';
+import LikedPage from './pages/LikedPage';
 import SearchPage from './pages/SearchPage';
 import WaitingRoomPage from './pages/WaitingRoomPage';
 import BlindChatPage from './pages/BlindChatPage';
@@ -63,6 +64,7 @@ export default function App() {
           <Route path="/dashboard" element={<RequireAuthAndProfile><DashboardPage /></RequireAuthAndProfile>} />
           <Route path="/dms" element={<RequireAuthAndProfile><DmsPage /></RequireAuthAndProfile>} />
           <Route path="/explore" element={<RequireAuthAndProfile><ExplorePage /></RequireAuthAndProfile>} />
+          <Route path="/liked" element={<RequireAuthAndProfile><LikedPage /></RequireAuthAndProfile>} />
           <Route path="/search" element={<RequireAuthAndProfile><SearchPage /></RequireAuthAndProfile>} />
           <Route path="/waiting-room" element={<RequireAuthAndProfile><WaitingRoomPage /></RequireAuthAndProfile>} />
           <Route path="/chat/:id" element={<RequireAuthAndProfile><RequireChat><BlindChatPage /></RequireChat></RequireAuthAndProfile>} />

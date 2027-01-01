@@ -1,13 +1,20 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Search as SearchIcon, MapPin } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Search as SearchIcon, MapPin, Heart } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { useApp } from '../context/AppContext';
+import { useApp, getPairKey } from '../context/AppContext';
 
 export default function SearchPage() {
-  const { discoverableProfiles } = useApp();
-  const [query, setQuery] = useState('');
+  const { user, discoverableProfiles, connectionsMap, likedIds } = useApp();
+  const [searchParams] = useSearchParams();
+  const paramQuery = searchParams.get('q') || '';
+  const [query, setQuery] = useState(paramQuery);
   const [locationFilter, setLocationFilter] = useState('All');
+
+  // Keep the box in sync when arriving from the mobile top-nav search bar.
+  useEffect(() => {
+    setQuery(paramQuery);
+  }, [paramQuery]);
 
   const locations = ['All', ...Array.from(new Set(discoverableProfiles.map((c) => c.city).filter(Boolean)))];
 
@@ -72,28 +79,42 @@ export default function SearchPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {filtered.map((profile) => (
-              <div
-                key={profile.uid}
-                className="card-elevated rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div>
-                  <h2 className="font-display text-xl font-semibold text-[#0F172A]">
-                    {profile.codename}, {profile.age}
-                  </h2>
-                  <p className="text-xs text-[#64748B] mt-0.5">
-                    {profile.city || 'Nearby'} · Active {profile.lastActive || 'recently'}
-                  </p>
-                </div>
-
-                <Link
-                  to={`/profile/${profile.uid}`}
-                  className="px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-medium min-h-[40px] flex items-center justify-center"
+            {filtered.map((profile) => {
+              const conn = connectionsMap[getPairKey(user.id, profile.uid)];
+              const isLiked = Boolean(likedIds[profile.uid] || (conn && conn.status !== 'unmatched'));
+              return (
+                <div
+                  key={profile.uid}
+                  className={`card-elevated rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border transition-shadow ${
+                    isLiked
+                      ? 'liked-glow'
+                      : 'border-[#E2E8F0]'
+                  }`}
                 >
-                  View Details
-                </Link>
-              </div>
-            ))}
+                  <div>
+                    <h2 className="font-display text-xl font-semibold text-[#0F172A]">
+                      {profile.codename}, {profile.age}
+                    </h2>
+                    <p className="text-xs text-[#64748B] mt-0.5">
+                      {profile.city || 'Nearby'} · Active {profile.lastActive || 'recently'}
+                    </p>
+                    {isLiked && (
+                      <span className="inline-flex items-center gap-1 mt-2 px-2.5 py-1 rounded-full bg-pink-500 text-white text-[11px] font-semibold shadow-md shadow-pink-500/40">
+                        <Heart className="w-3 h-3 fill-white" aria-hidden="true" />
+                        <span>{conn?.status === 'accepted' ? 'Matched' : 'Liked'}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <Link
+                    to={`/profile/${profile.uid}`}
+                    className="px-4 py-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-medium min-h-[40px] flex items-center justify-center"
+                  >
+                    View Details
+                  </Link>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

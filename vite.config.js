@@ -51,6 +51,7 @@ function localApiPlugin() {
           '/api/auth/send-delete-code': './api/auth/send-delete-code.js',
           '/api/auth/verify-delete-code': './api/auth/verify-delete-code.js',
           '/api/auth/validate-age': './api/auth/validate-age.js',
+          '/api/verify-face': './api/verify-face.js',
         };
         const modPath = routeMap[urlPath];
         if (!modPath) return next();

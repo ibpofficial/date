@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Lock, Edit3, Eye, EyeOff } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import PhotoManager from '../components/PhotoManager';
 import ProfileAvatarPicker from '../components/ProfileAvatarPicker';
 import VibeGalleryManager from '../components/VibeGalleryManager';
+import InteractiveSituationsSection from '../components/InteractiveSituationsSection';
 import { useApp } from '../context/AppContext';
 import { formatProfileSections } from '../utils/profileFormatters';
 import { containsTenDigitNumber } from '../utils/safetyGuard';
@@ -30,13 +31,54 @@ function SectionHeader({ title, hidden, onToggle, previewMode }) {
 
 export default function ProfilePage() {
   const { user, updateUser } = useApp();
-  const [editingAbout, setEditingAbout] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [editingAbout, setEditingAbout] = useState(() => searchParams.get('edit') === 'about');
   const [previewMode, setPreviewMode] = useState(false);
+  const [name, setName] = useState(user.name || '');
+  const [age, setAge] = useState(user.age ? String(user.age) : '');
+  const [gender, setGender] = useState(user.gender || '');
+  const [interestedIn, setInterestedIn] = useState(user.interestedIn || '');
+  const [lookingFor, setLookingFor] = useState(user.preferences?.lookingFor || '');
+  const [occupation, setOccupation] = useState(user.occupation || '');
+  const [height, setHeight] = useState(user.looks?.height || '');
+  const [build, setBuild] = useState(user.looks?.build || '');
+  const [style, setStyle] = useState(user.looks?.style || '');
+  const [lookDescription, setLookDescription] = useState(user.looks?.lookDescription || '');
+  const [education, setEducation] = useState(user.education || '');
+  const [languages, setLanguages] = useState(user.languages || '');
+  const [describeYourself, setDescribeYourself] = useState(user.describeYourself || '');
+  const [perfectDay, setPerfectDay] = useState(user.perfectDay || '');
+  const [lookingForNote, setLookingForNote] = useState(user.lookingForNote || '');
   const [bio, setBio] = useState(user.bio || '');
   const [likesSummary, setLikesSummary] = useState(user.likesSummary || '');
   const [city, setCity] = useState(user.city || '');
   const [pronouns, setPronouns] = useState(user.pronouns || '');
   const [aboutError, setAboutError] = useState('');
+
+  // Always start editing from the latest saved values, never stale mount state.
+  const openEditAbout = () => {
+    setName(user.name || '');
+    setAge(user.age ? String(user.age) : '');
+    setGender(user.gender || '');
+    setInterestedIn(user.interestedIn || '');
+    setLookingFor(user.preferences?.lookingFor || '');
+    setOccupation(user.occupation || '');
+    setHeight(user.looks?.height || '');
+    setBuild(user.looks?.build || '');
+    setStyle(user.looks?.style || '');
+    setLookDescription(user.looks?.lookDescription || '');
+    setEducation(user.education || '');
+    setLanguages(user.languages || '');
+    setDescribeYourself(user.describeYourself || '');
+    setPerfectDay(user.perfectDay || '');
+    setLookingForNote(user.lookingForNote || '');
+    setBio(user.bio || '');
+    setLikesSummary(user.likesSummary || '');
+    setCity(user.city || '');
+    setPronouns(user.pronouns || '');
+    setAboutError('');
+    setEditingAbout(true);
+  };
 
   const hidden = user.hiddenSections || {
     about: false,
@@ -59,11 +101,40 @@ export default function ProfilePage() {
   const handleSaveAbout = (e) => {
     e.preventDefault();
     setAboutError('');
-    if ([bio, likesSummary, city, pronouns].some((f) => containsTenDigitNumber(f))) {
+    if (
+      [bio, likesSummary, city, pronouns, name, occupation, lookDescription, education, languages, describeYourself, perfectDay, lookingForNote].some((f) =>
+        containsTenDigitNumber(f)
+      )
+    ) {
       setAboutError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
       return;
     }
+    const ageNum = age.trim() === '' ? null : Number(age);
+    if (ageNum !== null && (!Number.isFinite(ageNum) || ageNum < 18 || ageNum > 99)) {
+      setAboutError('Age must be between 18 and 99.');
+      return;
+    }
     updateUser({
+      name: name.trim() || user.name,
+      age: ageNum ?? user.age,
+      gender,
+      interestedIn,
+      occupation: occupation.trim(),
+      education: education.trim(),
+      languages: languages.trim(),
+      describeYourself: describeYourself.trim(),
+      perfectDay: perfectDay.trim(),
+      lookingForNote: lookingForNote.trim(),
+      preferences: {
+        ...(user.preferences || {}),
+        lookingFor: lookingFor || user.preferences?.lookingFor || '',
+      },
+      looks: {
+        height,
+        build,
+        style,
+        lookDescription: lookDescription.trim(),
+      },
       bio: bio.trim(),
       likesSummary: likesSummary.trim(),
       city: city.trim() || user.city,
@@ -92,13 +163,13 @@ export default function ProfilePage() {
               <>
                 <Link
                   to="/admin"
-                  className="px-4 py-2.5 rounded-lg bg-[#0F172A] text-white text-sm font-medium min-h-[44px] inline-flex items-center"
+                  className="px-3 py-1.5 rounded-lg bg-[#0F172A] text-white text-xs font-medium min-h-[32px] inline-flex items-center"
                 >
                   Admin Panel
                 </Link>
                 <Link
                   to="/onboarding"
-                  className="px-4 py-2.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] text-sm font-medium min-h-[44px] inline-flex items-center"
+                  className="px-3 py-1.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] text-xs font-medium min-h-[32px] inline-flex items-center"
                 >
                   Open Onboarding
                 </Link>
@@ -119,7 +190,7 @@ export default function ProfilePage() {
             {!previewMode && (
               <button
                 type="button"
-                onClick={() => setEditingAbout((v) => !v)}
+                onClick={() => (editingAbout ? setEditingAbout(false) : openEditAbout())}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-sm font-medium text-[#0F172A] min-h-[44px]"
               >
                 <Edit3 className="w-4 h-4" aria-hidden="true" />
@@ -133,8 +204,10 @@ export default function ProfilePage() {
           <div className="space-y-4">
             <ProfileAvatarPicker
               avatar={user.profileAvatar || ''}
+              selectedAvatar={user.selectedAvatar || ''}
               isPublic={Boolean(user.profileAvatarPublic)}
               onChangeAvatar={(next) => updateUser({ profileAvatar: next })}
+              onChangeSelectedAvatar={(nextAv) => updateUser({ selectedAvatar: nextAv })}
               onChangePublic={(nextPub) => updateUser({ profileAvatarPublic: nextPub })}
             />
             <VibeGalleryManager
@@ -150,7 +223,56 @@ export default function ProfilePage() {
               photos={user.photos || []}
               onChange={(nextPhotos) => updateUser({ photos: nextPhotos, profilePhotosCount: nextPhotos.length })}
             />
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] pt-1">Basics</p>
             <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="p-name" className="block text-xs font-medium text-[#475569] mb-1">Nickname (public)</label>
+                <input id="p-name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Aarav" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+              </div>
+              <div>
+                <label htmlFor="p-age" className="block text-xs font-medium text-[#475569] mb-1">Age (18+)</label>
+                <input id="p-age" type="number" min="18" max="99" value={age} onChange={(e) => setAge(e.target.value)} placeholder="25" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+              </div>
+              <div>
+                <label htmlFor="p-gender" className="block text-xs font-medium text-[#475569] mb-1">Gender</label>
+                <select id="p-gender" value={gender} onChange={(e) => setGender(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select gender</option>
+                  <option value="Man">Man</option>
+                  <option value="Woman">Woman</option>
+                  <option value="Non-binary">Non-binary</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-interested" className="block text-xs font-medium text-[#475569] mb-1">Interested in</label>
+                <select id="p-interested" value={interestedIn} onChange={(e) => setInterestedIn(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select who to show</option>
+                  <option value="Women">Women</option>
+                  <option value="Men">Men</option>
+                  <option value="Everyone">Everyone</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-looking" className="block text-xs font-medium text-[#475569] mb-1">Looking for</label>
+                <select id="p-looking" value={lookingFor} onChange={(e) => setLookingFor(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select relationship goal</option>
+                  <option>Long-term relationship</option>
+                  <option>Getting to know someone first</option>
+                  <option>Friendship that may develop into a relationship</option>
+                  <option>Still figuring it out</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-occupation" className="block text-xs font-medium text-[#475569] mb-1">Occupation</label>
+                <input id="p-occupation" type="text" value={occupation} onChange={(e) => setOccupation(e.target.value)} placeholder="e.g. Designer, student, engineer…" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+              </div>
+              <div>
+                <label htmlFor="p-education" className="block text-xs font-medium text-[#475569] mb-1">Education / Study</label>
+                <input id="p-education" type="text" value={education} onChange={(e) => setEducation(e.target.value)} placeholder="e.g. B.Com, Delhi University" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+              </div>
+              <div>
+                <label htmlFor="p-languages" className="block text-xs font-medium text-[#475569] mb-1">Languages</label>
+                <input id="p-languages" type="text" value={languages} onChange={(e) => setLanguages(e.target.value)} placeholder="e.g. Hindi, English, Marathi" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+              </div>
               <div>
                 <label htmlFor="p-city" className="block text-xs font-medium text-[#475569] mb-1">Approximate City</label>
                 <input id="p-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
@@ -160,6 +282,45 @@ export default function ProfilePage() {
                 <input id="p-pronouns" type="text" value={pronouns} onChange={(e) => setPronouns(e.target.value)} placeholder="e.g. he/him" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
               </div>
             </div>
+
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] pt-1">Appearance</p>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="p-height" className="block text-xs font-medium text-[#475569] mb-1">Height</label>
+                <select id="p-height" value={height} onChange={(e) => setHeight(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select height</option>
+                  <option>5&apos;2&quot; (157 cm)</option>
+                  <option>5&apos;5&quot; (165 cm)</option>
+                  <option>5&apos;8&quot; (173 cm)</option>
+                  <option>5&apos;10&quot; (178 cm)</option>
+                  <option>6&apos;0&quot;+ (183 cm+)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-build" className="block text-xs font-medium text-[#475569] mb-1">Build</label>
+                <select id="p-build" value={build} onChange={(e) => setBuild(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select build</option>
+                  <option>Slim</option>
+                  <option>Athletic</option>
+                  <option>Average</option>
+                  <option>Curvy</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-style" className="block text-xs font-medium text-[#475569] mb-1">Style</label>
+                <select id="p-style" value={style} onChange={(e) => setStyle(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select style</option>
+                  <option>Minimalist &amp; Clean</option>
+                  <option>Streetwear</option>
+                  <option>Classic &amp; Smart</option>
+                  <option>Cozy &amp; Casual</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-lookdesc" className="block text-xs font-medium text-[#475569] mb-1">Look description</label>
+                <input id="p-lookdesc" type="text" value={lookDescription} onChange={(e) => setLookDescription(e.target.value)} placeholder="e.g. Curly hair, brown eyes, glasses…" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+              </div>
+            </div>
             <div>
               <label htmlFor="p-bio" className="block text-xs font-medium text-[#475569] mb-1">Description / About You</label>
               <textarea id="p-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Write about your personality, values, and story..." className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
@@ -167,6 +328,20 @@ export default function ProfilePage() {
             <div>
               <label htmlFor="p-likes" className="block text-xs font-medium text-[#475569] mb-1">What I Like &amp; Passions</label>
               <textarea id="p-likes" rows={2} value={likesSummary} onChange={(e) => setLikesSummary(e.target.value)} placeholder="e.g. Late-night chai, indie cinema, mountain drives, building cool things..." className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
+            </div>
+
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] pt-1">Describe yourself more</p>
+            <div>
+              <label htmlFor="p-describe" className="block text-xs font-medium text-[#475569] mb-1">Describe Yourself</label>
+              <textarea id="p-describe" rows={3} value={describeYourself} onChange={(e) => setDescribeYourself(e.target.value)} placeholder="In your own words — your personality, values, and the kind of person you are…" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
+            </div>
+            <div>
+              <label htmlFor="p-perfectday" className="block text-xs font-medium text-[#475569] mb-1">My Perfect Day</label>
+              <textarea id="p-perfectday" rows={2} value={perfectDay} onChange={(e) => setPerfectDay(e.target.value)} placeholder="e.g. Slow morning, long drive, good food, and a conversation that goes past midnight…" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
+            </div>
+            <div>
+              <label htmlFor="p-lookingnote" className="block text-xs font-medium text-[#475569] mb-1">What I&apos;m Looking For (in your words)</label>
+              <textarea id="p-lookingnote" rows={2} value={lookingForNote} onChange={(e) => setLookingForNote(e.target.value)} placeholder="e.g. Someone kind and honest, who enjoys both quiet evenings and small adventures…" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
             </div>
             {aboutError && (
               <p role="alert" className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
@@ -203,6 +378,30 @@ export default function ProfilePage() {
                 <p className="text-sm font-semibold text-[#0F172A]">{sections.about.pronouns}</p>
               </div>
               <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Gender</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.gender}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Interested In</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.interestedIn}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Looking For</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.lookingFor}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Occupation</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.occupation}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Education</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.education}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Languages</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.languages}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                 <p className="text-xs text-[#64748B]">Height</p>
                 <p className="text-sm font-semibold text-[#0F172A]">{sections.about.height}</p>
               </div>
@@ -223,6 +422,30 @@ export default function ProfilePage() {
               <p className="text-sm text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-4">
                 &ldquo;{sections.about.bio}&rdquo;
               </p>
+            )}
+            {sections.about.likesSummary && (
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-4 space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">What I Like</p>
+                <p className="text-sm text-[#0F172A] leading-relaxed">{sections.about.likesSummary}</p>
+              </div>
+            )}
+            {sections.about.describeYourself && (
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-4 space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">Describe Yourself</p>
+                <p className="text-sm text-[#0F172A] leading-relaxed">{sections.about.describeYourself}</p>
+              </div>
+            )}
+            {sections.about.perfectDay && (
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-4 space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">My Perfect Day</p>
+                <p className="text-sm text-[#0F172A] leading-relaxed">{sections.about.perfectDay}</p>
+              </div>
+            )}
+            {sections.about.lookingForNote && (
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-4 space-y-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">What I&apos;m Looking For</p>
+                <p className="text-sm text-[#0F172A] leading-relaxed">{sections.about.lookingForNote}</p>
+              </div>
             )}
           </section>
         )}
@@ -277,37 +500,7 @@ export default function ProfilePage() {
         {(!previewMode || !hidden.situations) && (
           <section className={`card-elevated rounded-xl p-6 space-y-4 ${hidden.situations && !previewMode ? 'opacity-60' : ''}`}>
             <SectionHeader title="Situations" hidden={hidden.situations} onToggle={() => toggleSection('situations')} previewMode={previewMode} />
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Raincheck Move</p>
-                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.raincheck}</p>
-              </div>
-              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">1-Hr After Argument</p>
-                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.argumentResponse}</p>
-              </div>
-              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Awkward Silence</p>
-                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.awkwardSilence}</p>
-              </div>
-              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">1:30 AM Topic</p>
-                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.midnightTopic}</p>
-              </div>
-            </div>
-            {sections.situations.deepQuestions.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">Deep Questions</p>
-                <div className="grid sm:grid-cols-2 gap-2.5">
-                  {sections.situations.deepQuestions.map((dq, idx) => (
-                    <div key={idx} className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                      <p className="text-[11px] text-[#64748B]">{dq.question}</p>
-                      <p className="text-xs font-semibold text-[#0F172A] mt-1">{dq.answer}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            <InteractiveSituationsSection situations={sections.situations} />
           </section>
         )}
 

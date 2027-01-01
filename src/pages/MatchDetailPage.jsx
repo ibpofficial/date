@@ -20,6 +20,8 @@ import { get, ref } from 'firebase/database';
 import { auth, db } from '../firebase';
 import { useApp, getPairKey } from '../context/AppContext';
 import { formatProfileSections } from '../utils/profileFormatters';
+import { buildAvatarUrl } from '../components/ProfileAvatarPicker';
+import InteractiveSituationsSection from '../components/InteractiveSituationsSection';
 
 export default function MatchDetailPage() {
   const { id } = useParams();
@@ -101,6 +103,7 @@ export default function MatchDetailPage() {
   const conn = connectionsMap[pairKey];
   const hidden = profile.hiddenSections || {};
   const sections = formatProfileSections(profile);
+  const viewerSections = formatProfileSections(user);
 
   const handleBlock = async () => {
     await blockUser(profile.uid);
@@ -138,16 +141,12 @@ export default function MatchDetailPage() {
               />
             ))}
           </div>
-        ) : profile.profileAvatar ? (
-          <img
-            src={profile.profileAvatar}
-            alt={sections.about.nickname}
-            className="w-28 h-28 rounded-full object-cover border-4 border-white shadow-md"
-          />
         ) : (
-          <div className="w-20 h-20 rounded-full bg-white border border-[#E2E8F0] flex items-center justify-center text-[#475569]">
-            <Lock className="w-8 h-8" aria-hidden="true" />
-          </div>
+          <img
+            src={profile.profileAvatar || profile.selectedAvatar || buildAvatarUrl('adventurer', profile.uid || 'unblur')}
+            alt={sections.about.nickname}
+            className="w-28 h-28 rounded-full object-cover border-4 border-white bg-white shadow-md"
+          />
         )}
         <div className="absolute top-4 right-4 sm:right-8 px-3 py-1.5 rounded-full bg-white/95 border border-[#E2E8F0] text-xs font-medium text-[#0F172A] flex items-center gap-1.5 shadow-sm">
           <Lock className="w-3.5 h-3.5 text-[#475569]" aria-hidden="true" />
@@ -287,6 +286,24 @@ export default function MatchDetailPage() {
                     <p className="text-sm text-[#0F172A] leading-relaxed">{profile.likesSummary}</p>
                   </div>
                 )}
+                {sections.about.describeYourself && (
+                  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">Describe Yourself</p>
+                    <p className="text-sm text-[#0F172A] leading-relaxed">{sections.about.describeYourself}</p>
+                  </div>
+                )}
+                {sections.about.perfectDay && (
+                  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">Their Perfect Day</p>
+                    <p className="text-sm text-[#0F172A] leading-relaxed">{sections.about.perfectDay}</p>
+                  </div>
+                )}
+                {sections.about.lookingForNote && (
+                  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">What They&apos;re Looking For</p>
+                    <p className="text-sm text-[#0F172A] leading-relaxed">{sections.about.lookingForNote}</p>
+                  </div>
+                )}
                 {Array.isArray(profile.vibeImages) && profile.vibeImages.length > 0 && (
                   <div className="space-y-2.5">
                     <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
@@ -306,6 +323,9 @@ export default function MatchDetailPage() {
                     { label: 'Gender', value: sections.about.gender },
                     { label: 'Interested In', value: sections.about.interestedIn },
                     { label: 'Looking For', value: sections.about.lookingFor },
+                    { label: 'Occupation', value: sections.about.occupation },
+                    { label: 'Education', value: sections.about.education },
+                    { label: 'Languages', value: sections.about.languages },
                     { label: 'City', value: sections.about.city },
                     { label: 'Height', value: sections.about.height },
                     { label: 'Build', value: sections.about.build },
@@ -393,37 +413,10 @@ export default function MatchDetailPage() {
 
             {/* Situations */}
             {!hidden.situations && (activeTab === 'all' || activeTab === 'situations') && (
-              <section className="space-y-4">
-                <h2 className="font-display text-2xl font-semibold text-[#0F172A]">Real-Life Situations</h2>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                    <p className="text-xs text-[#64748B]">Raincheck Move</p>
-                    <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{sections.situations.raincheck}</p>
-                  </div>
-                  <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                    <p className="text-xs text-[#64748B]">1-Hr After Argument</p>
-                    <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{sections.situations.argumentResponse}</p>
-                  </div>
-                  <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                    <p className="text-xs text-[#64748B]">Awkward Silence</p>
-                    <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{sections.situations.awkwardSilence}</p>
-                  </div>
-                  <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                    <p className="text-xs text-[#64748B]">1:30 AM Topic</p>
-                    <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{sections.situations.midnightTopic}</p>
-                  </div>
-                </div>
-                {sections.situations.deepQuestions.length > 0 && (
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    {sections.situations.deepQuestions.map((dq, idx) => (
-                      <div key={idx} className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                        <p className="text-xs text-[#64748B]">{dq.question}</p>
-                        <p className="text-sm font-semibold text-[#0F172A] mt-1">{dq.answer}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
+              <InteractiveSituationsSection
+                situations={sections.situations}
+                viewerSituations={viewerSections.situations}
+              />
             )}
 
             {/* Emotional DNA */}

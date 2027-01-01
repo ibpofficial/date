@@ -170,13 +170,13 @@ export default function SettingsPage() {
               <>
                 <Link
                   to="/admin"
-                  className="px-3 py-1.5 rounded-full bg-[#0F172A] text-white hover:bg-[#1E293B] text-xs font-semibold"
+                  className="px-2.5 py-1 rounded-full bg-[#0F172A] text-white hover:bg-[#1E293B] text-[11px] font-semibold leading-tight"
                 >
                   Admin Panel
                 </Link>
                 <Link
                   to="/onboarding"
-                  className="px-3 py-1.5 rounded-full bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-xs font-semibold"
+                  className="px-2.5 py-1 rounded-full bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-[11px] font-semibold leading-tight"
                 >
                   Open Onboarding
                 </Link>

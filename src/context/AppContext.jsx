@@ -58,6 +58,7 @@ export function AppProvider({ children }) {
   const [revealsMap, setRevealsMap] = useState({});
   const [sparkConsentMap, setSparkConsentMap] = useState({});
   const [blockedIds, setBlockedIds] = useState([]);
+  const [likedIds, setLikedIds] = useState({});
   const [reports, setReports] = useState([]);
   const [dbError, setDbError] = useState('');
   const pendingAuthModeRef = useRef(null);
@@ -168,9 +169,19 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!isAuthenticated || !db || !user.id || user.id === 'user-self') {
       setBlockedIds([]);
+      setLikedIds({});
       setConnectionsMap({});
       return;
     }
+
+    const unsubLikes = onValue(
+      ref(db, `userLikes/${user.id}`),
+      (snap) => {
+        const val = snap.val() || {};
+        setLikedIds(Object.fromEntries(Object.entries(val).filter(([, v]) => Boolean(v))));
+      },
+      () => {}
+    );
 
     const unsubBlocks = onValue(
       ref(db, `blocks/${user.id}`),
@@ -216,6 +227,7 @@ export function AppProvider({ children }) {
     );
 
     return () => {
+      unsubLikes();
       unsubBlocks();
       unsubUserConns();
       pairUnsubs.forEach((u) => u());
@@ -254,9 +266,17 @@ export function AppProvider({ children }) {
         city: user.city || '',
         pronouns: user.pronouns || '',
         bio: user.bio || '',
+        occupation: user.occupation || '',
+        education: user.education || '',
+        languages: user.languages || '',
+        describeYourself: user.describeYourself || '',
+        perfectDay: user.perfectDay || '',
+        lookingForNote: user.lookingForNote || '',
+        isPaused: Boolean(user.isPaused),
         likesSummary: user.likesSummary || '',
         looks: user.looks || {},
         profileAvatar: user.profileAvatarPublic && user.profileAvatar ? user.profileAvatar : null,
+        selectedAvatar: user.selectedAvatar || '',
         vibeImages: user.vibeImages || [],
         photoIds: (user.photos || []).map((p) => p.photoId).filter(Boolean),
         psychologyProfile: user.psychologyProfile || {},
@@ -511,8 +531,17 @@ export function AppProvider({ children }) {
           updates.preferences?.lookingFor !== undefined ||
           updates.profileAvatar !== undefined ||
           updates.profileAvatarPublic !== undefined ||
+          updates.selectedAvatar !== undefined ||
           updates.vibeImages !== undefined ||
-          updates.likesSummary !== undefined
+          updates.likesSummary !== undefined ||
+          updates.looks !== undefined ||
+          updates.occupation !== undefined ||
+          updates.education !== undefined ||
+          updates.languages !== undefined ||
+          updates.describeYourself !== undefined ||
+          updates.perfectDay !== undefined ||
+          updates.lookingForNote !== undefined ||
+          updates.isPaused !== undefined
         ) {
           const publicPatch = {};
           if (updates.hiddenSections) publicPatch.hiddenSections = updates.hiddenSections;
@@ -521,6 +550,7 @@ export function AppProvider({ children }) {
           if (updates.city !== undefined) publicPatch.city = updates.city;
           if (updates.pronouns !== undefined) publicPatch.pronouns = updates.pronouns;
           if (updates.hideFromExplore !== undefined) publicPatch.hideFromExplore = updates.hideFromExplore;
+          if (updates.selectedAvatar !== undefined) publicPatch.selectedAvatar = updates.selectedAvatar;
           if (updates.vibeImages !== undefined) publicPatch.vibeImages = updates.vibeImages;
           if (updates.photos !== undefined) publicPatch.photoIds = toStoredPhotos(updates.photos).map((p) => p.photoId);
           // Match-relevant fields must stay in sync, or the other person
@@ -531,6 +561,14 @@ export function AppProvider({ children }) {
           if (updates.name !== undefined) publicPatch.codename = updates.name;
           if (updates.preferences?.ageRange !== undefined) publicPatch.ageRange = updates.preferences.ageRange;
           if (updates.preferences?.lookingFor !== undefined) publicPatch.lookingFor = updates.preferences.lookingFor;
+          if (updates.looks !== undefined) publicPatch.looks = updates.looks;
+          if (updates.occupation !== undefined) publicPatch.occupation = updates.occupation;
+          if (updates.education !== undefined) publicPatch.education = updates.education;
+          if (updates.languages !== undefined) publicPatch.languages = updates.languages;
+          if (updates.describeYourself !== undefined) publicPatch.describeYourself = updates.describeYourself;
+          if (updates.perfectDay !== undefined) publicPatch.perfectDay = updates.perfectDay;
+          if (updates.lookingForNote !== undefined) publicPatch.lookingForNote = updates.lookingForNote;
+          if (updates.isPaused !== undefined) publicPatch.isPaused = Boolean(updates.isPaused);
           if (updates.profileAvatar !== undefined || updates.profileAvatarPublic !== undefined) {
             const nextAvatar = updates.profileAvatar !== undefined ? updates.profileAvatar : user.profileAvatar;
             const nextPublic = updates.profileAvatarPublic !== undefined ? updates.profileAvatarPublic : user.profileAvatarPublic;
@@ -538,10 +576,13 @@ export function AppProvider({ children }) {
           }
           await update(ref(db, `publicProfiles/${auth.currentUser.uid}`), sanitizeForFirebase(publicPatch));
         }
+        return true;
       } catch (err) {
         console.error('Failed to update Firebase profile:', err);
+        return false;
       }
     }
+    return true;
   };
 
   const saveOnboardingStep = async (stepNumber, partialUpdates) => {
@@ -585,6 +626,13 @@ export function AppProvider({ children }) {
           city: finalData.city || user.city || '',
           pronouns: finalData.pronouns || user.pronouns || '',
           bio: finalData.bio || user.bio || '',
+          occupation: finalData.occupation || user.occupation || '',
+          education: finalData.education || user.education || '',
+          languages: finalData.languages || user.languages || '',
+          describeYourself: finalData.describeYourself || user.describeYourself || '',
+          perfectDay: finalData.perfectDay || user.perfectDay || '',
+          lookingForNote: finalData.lookingForNote || user.lookingForNote || '',
+          isPaused: Boolean(finalData.isPaused ?? user.isPaused),
           likesSummary: finalData.likesSummary || user.likesSummary || '',
           looks: finalData.looks || user.looks || {},
           profileAvatar:
@@ -592,6 +640,7 @@ export function AppProvider({ children }) {
             (finalData.profileAvatar ?? user.profileAvatar)
               ? finalData.profileAvatar ?? user.profileAvatar
               : null,
+          selectedAvatar: finalData.selectedAvatar ?? user.selectedAvatar ?? '',
           vibeImages: finalData.vibeImages || user.vibeImages || [],
           photoIds: (finalData.photos || user.photos || []).map((p) => p.photoId).filter(Boolean),
           psychologyProfile: finalData.psychologyProfile || user.psychologyProfile || {},
@@ -619,10 +668,11 @@ export function AppProvider({ children }) {
   // Every signed-in user sees all public profiles on Home/Explore/Search.
   // No gender/age/preference filtering and no admin-only path: the only
   // exclusions are your own card (shown separately), people you blocked,
-  // and members who hid themselves from Explore.
+  // members who hid themselves from Explore, and members who paused
+  // themselves in the Waiting Room (isPaused === true, synced publicly).
   const discoverableProfiles = useMemo(() => {
     return publicProfiles.filter((p) => {
-      if (p.uid === user.id || blockedIds.includes(p.uid) || p.hideFromExplore) return false;
+      if (p.uid === user.id || blockedIds.includes(p.uid) || p.hideFromExplore || p.isPaused === true) return false;
       const ageNum = Number(p.age);
       if (Number.isFinite(ageNum) && (ageNum < 18 || ageNum > 35)) return false;
       return true;
@@ -654,6 +704,42 @@ export function AppProvider({ children }) {
   const unmatchConnection = async (pairKey) => {
     if (!db) return;
     await update(ref(db, `connections/${pairKey}`), { status: 'unmatched' });
+  };
+
+  // Heart/like toggle shared by Home, Explore, Search, and the Liked page.
+  // Liking persists to userLikes/{uid}/{targetUid} (owner-only node) and
+  // sends a connection request, matching the existing heart behaviour.
+  // Unliking removes the like and unmatches. Accepted matches are locked.
+  const toggleLikeProfile = async (targetProfile) => {
+    const targetUid = targetProfile?.uid || targetProfile?.id;
+    if (!targetUid || !user.id || targetUid === user.id) return;
+    const pairKey = getPairKey(user.id, targetUid);
+    const conn = connectionsMap[pairKey];
+    if (conn?.status === 'accepted') return;
+
+    const currentlyLiked = Boolean(likedIds[targetUid] || (conn && conn.status !== 'unmatched'));
+
+    if (currentlyLiked) {
+      setLikedIds((prev) => {
+        const next = { ...prev };
+        delete next[targetUid];
+        return next;
+      });
+      if (db && auth?.currentUser) {
+        remove(ref(db, `userLikes/${user.id}/${targetUid}`)).catch((err) =>
+          console.error('Failed to remove like:', err)
+        );
+      }
+      if (conn) await unmatchConnection(pairKey).catch(() => {});
+    } else {
+      setLikedIds((prev) => ({ ...prev, [targetUid]: Date.now() }));
+      if (db && auth?.currentUser) {
+        set(ref(db, `userLikes/${user.id}/${targetUid}`), Date.now()).catch((err) =>
+          console.error('Failed to save like:', err)
+        );
+      }
+      await sendConnectionRequest(targetProfile).catch(() => {});
+    }
   };
 
   const sendMessage = async (pairKey, text) => {
@@ -784,6 +870,18 @@ export function AppProvider({ children }) {
       .filter((r) => !blockedIds.includes(r.fromUid));
   }, [connectionsMap, publicProfiles, user.id, blockedIds]);
 
+  // People this user liked: explicitly hearted, plus outgoing pending /
+  // accepted connections (which the heart created). Unmatched excluded.
+  const likedProfiles = useMemo(() => {
+    return discoverableProfiles.filter((p) => {
+      if (likedIds[p.uid]) return true;
+      const conn = connectionsMap[getPairKey(user.id, p.uid)];
+      return Boolean(
+        conn && conn.fromUid === user.id && (conn.status === 'pending' || conn.status === 'accepted')
+      );
+    });
+  }, [discoverableProfiles, likedIds, connectionsMap, user.id]);
+
   return (
     <AppContext.Provider
       value={{
@@ -804,6 +902,9 @@ export function AppProvider({ children }) {
         dbError,
         connectionsMap,
         pendingIncoming,
+        likedIds,
+        likedProfiles,
+        toggleLikeProfile,
         sendConnectionRequest,
         acceptConnection,
         unmatchConnection,

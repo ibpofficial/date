@@ -5,8 +5,9 @@ import { ArrowLeft, ShieldCheck, Upload, Camera, CheckCircle2, Sparkles } from '
 import { useApp, isAdminEmail } from '../context/AppContext';
 import { auth } from '../firebase';
 import PhotoManager from '../components/PhotoManager';
-import ProfileAvatarPicker from '../components/ProfileAvatarPicker';
+import ProfileAvatarPicker, { buildAvatarUrl } from '../components/ProfileAvatarPicker';
 import { containsTenDigitNumber } from '../utils/safetyGuard';
+import { resizeAndCompressImage } from '../utils/imageCompress';
 import {
   FridaySceneScreen,
   SocialBatteryScreen,
@@ -66,6 +67,9 @@ export default function OnboardingPage() {
   const [idFile, setIdFile] = useState(null);
   const [photos, setPhotos] = useState(user.photos || []);
   const [profileAvatar, setProfileAvatar] = useState(user.profileAvatar || '');
+  const [selectedAvatar, setSelectedAvatar] = useState(
+    user.selectedAvatar || buildAvatarUrl('adventurer', user.id || 'unblur')
+  );
   const [profileAvatarPublic, setProfileAvatarPublic] = useState(Boolean(user.profileAvatarPublic));
   const [selfieFile, setSelfieFile] = useState(null);
   const [verifyingFace, setVerifyingFace] = useState(false);
@@ -120,26 +124,36 @@ export default function OnboardingPage() {
     setVerifyingFace(true);
     setFaceStatus(null);
     try {
-      const formData = new FormData();
-      formData.append('id_image', idFile);
-      formData.append('live_selfie', selfieFile);
-      const headers = {};
+      const [idComp, selfieComp] = await Promise.all([
+        resizeAndCompressImage(idFile, 900, 0.8),
+        resizeAndCompressImage(selfieFile, 900, 0.8),
+      ]);
+      const headers = { 'Content-Type': 'application/json' };
       if (auth?.currentUser) {
         headers.Authorization = `Bearer ${await auth.currentUser.getIdToken()}`;
       }
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}/api/verify-face`, {
+      const res = await fetch('/api/verify-face', {
         method: 'POST',
         headers,
-        body: formData,
+        body: JSON.stringify({
+          idBase64: idComp.base64,
+          idMimeType: idComp.mimeType,
+          selfieBase64: selfieComp.base64,
+          selfieMimeType: selfieComp.mimeType,
+        }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       setFaceStatus(
         res.ok
-          ? { verified: data.verified, message: data.message }
-          : { verified: false, message: data.detail || 'Verification failed.' }
+          ? { verified: Boolean(data.verified), message: data.message }
+          : { verified: false, message: data.detail || data.error || 'Verification failed.' }
       );
     } catch {
-      setFaceStatus({ verified: false, unavailable: true, message: 'Photo check is unavailable right now. You can continue as unverified.' });
+      setFaceStatus({
+        verified: false,
+        unavailable: true,
+        message: 'Photo check is unavailable right now. You can continue as unverified.',
+      });
     } finally {
       setVerifyingFace(false);
     }
@@ -215,6 +229,7 @@ export default function OnboardingPage() {
       photos,
       profilePhotosCount: photos.length,
       profileAvatar,
+      selectedAvatar,
       profileAvatarPublic,
       verificationLevel: faceStatus?.verified ? 'Level 2 — Photo matched' : 'Level 1 — Registered',
       psychologyProfile: payload,
@@ -331,7 +346,7 @@ export default function OnboardingPage() {
         </div>
 
         {/* Animated Screen Content */}
-        <div className="flex-1 overflow-y-auto px-5 pb-6 pt-1">
+        <div className="flex-1 overflow-y-auto no-scrollbar px-5 pb-6 pt-1">
           <AnimatePresence mode="wait" custom={direction}>
             <motion.div
               key={screen}
@@ -455,10 +470,15 @@ export default function OnboardingPage() {
                   <ProfileAvatarPicker
                     compact
                     avatar={profileAvatar}
+                    selectedAvatar={selectedAvatar}
                     isPublic={profileAvatarPublic}
                     onChangeAvatar={(next) => {
                       setProfileAvatar(next);
                       updateUser({ profileAvatar: next });
+                    }}
+                    onChangeSelectedAvatar={(nextAv) => {
+                      setSelectedAvatar(nextAv);
+                      updateUser({ selectedAvatar: nextAv });
                     }}
                     onChangePublic={(nextPub) => {
                       setProfileAvatarPublic(nextPub);

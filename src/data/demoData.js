@@ -8,6 +8,13 @@ export const INITIAL_USER = {
   city: '',
   pronouns: '',
   bio: '',
+  occupation: '',
+  education: '',
+  languages: '',
+  describeYourself: '',
+  perfectDay: '',
+  lookingForNote: '',
+  likesSummary: '',
   looks: {
     height: '',
     build: '',

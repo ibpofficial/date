@@ -45,6 +45,12 @@
         ".write": "auth != null"
       }
     },
+    "userLikes": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
     "chats": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted'",
@@ -72,6 +78,12 @@
     "deletionFeedback": {
       ".read": "auth != null && auth.token.email === '25tec2cs089@vgu.ac.in'",
       "$feedbackId": {
+        ".write": "auth != null"
+      }
+    },
+    "waitingRoomChat": {
+      "messages": {
+        ".read": "auth != null",
         ".write": "auth != null"
       }
     }

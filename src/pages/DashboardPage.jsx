@@ -1,14 +1,24 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Lock, Clock, ShieldCheck, Sparkles, Check, Users } from 'lucide-react';
+import { Lock, ShieldCheck, Sparkles, Check, Users, Heart } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import AmbientHeartsBg from '../components/AmbientHeartsBg';
-import { useApp, isAdminEmail } from '../context/AppContext';
+import WaitingRoomButton from '../components/WaitingRoomButton';
+import { buildAvatarUrl } from '../components/ProfileAvatarPicker';
+import { useApp, getPairKey, isAdminEmail } from '../context/AppContext';
 import { DAILY_QUESTION, SPARK_PROMPTS } from '../data/demoData';
 
 export default function DashboardPage() {
-  const { user, publicProfiles, discoverableProfiles, dbError } = useApp();
+  const {
+    user,
+    publicProfiles,
+    discoverableProfiles,
+    dbError,
+    connectionsMap,
+    likedIds,
+    toggleLikeProfile,
+  } = useApp();
   const [dailyAnswer, setDailyAnswer] = useState('');
   const [sparkIdx, setSparkIdx] = useState(0);
   const otherProfilesCount = publicProfiles.filter((p) => p.uid !== user.id).length;
@@ -24,6 +34,7 @@ export default function DashboardPage() {
           city: user.city || '',
           bio: user.bio || '',
           profileAvatar: user.profileAvatar || '',
+          selectedAvatar: user.selectedAvatar || '',
           psychologyProfile: user.psychologyProfile || {},
           lastActive: 'Just now',
         }
@@ -56,7 +67,7 @@ export default function DashboardPage() {
             {(user.isAdmin || isAdminEmail(user.email)) && (
               <Link
                 to="/admin"
-                className="px-4 py-2.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-sm font-semibold min-h-[44px] inline-flex items-center"
+                className="px-3 py-1.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-xs font-semibold min-h-[32px] inline-flex items-center"
               >
                 Admin Panel
               </Link>
@@ -67,13 +78,7 @@ export default function DashboardPage() {
             >
               My Profile
             </Link>
-            <Link
-              to="/waiting-room"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-medium text-sm min-h-[44px] transition-colors"
-            >
-              <Clock className="w-4 h-4" aria-hidden="true" />
-              <span>Waiting Room</span>
-            </Link>
+            <WaitingRoomButton />
           </div>
         </div>
 
@@ -129,62 +134,140 @@ export default function DashboardPage() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {homeProfiles.map((profile, idx) => {
                 const archetype = profile.psychologyProfile?.archetype || 'New Member';
+                const interests = (profile.psychologyProfile?.vibe?.interests || []).slice(0, 3);
+                const hasPublicPhoto = Boolean(
+                  (profile.isSelf && (user.profileAvatar || profile.profileAvatar)) ||
+                    (!profile.isSelf && profile.profileAvatar)
+                );
+                const cardImage =
+                  (profile.isSelf && (user.profileAvatar || profile.profileAvatar || user.selectedAvatar || profile.selectedAvatar)) ||
+                  (!profile.isSelf && (profile.profileAvatar || profile.selectedAvatar)) ||
+                  buildAvatarUrl('adventurer', profile.uid || profile.codename || 'unblur');
+                const pairKey = getPairKey(user.id, profile.uid);
+                const conn = connectionsMap[pairKey];
+                const isMatched = conn?.status === 'accepted';
+                const isLiked = Boolean(likedIds[profile.uid] || (conn && conn.status !== 'unmatched'));
+
+                const handleHeartToggle = async () => {
+                  if (profile.isSelf || isMatched) return;
+                  await toggleLikeProfile(profile);
+                };
+
                 return (
                   <motion.article
                     key={profile.uid}
-                    initial={{ opacity: 0, y: 10 }}
+                    initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.25, delay: idx * 0.05 }}
-                    whileHover={{ y: -3 }}
-                    className="card-elevated rounded-xl overflow-hidden flex flex-col justify-between transition-shadow hover:shadow-md"
+                    whileHover={{ y: -4 }}
+                    className={`card-elevated rounded-3xl overflow-hidden flex flex-col justify-between transition-shadow bg-white border ${isLiked && !profile.isSelf ? 'liked-glow' : 'border-[#E2E8F0] hover:shadow-xl'}`}
                   >
-                    <div className="relative h-36 bg-[#F1F5F9] border-b border-[#E2E8F0] flex items-center justify-center">
-                      {((profile.isSelf && (user.profileAvatar || profile.profileAvatar)) || (!profile.isSelf && profile.profileAvatar)) ? (
-                        <img
-                          src={profile.isSelf ? (user.profileAvatar || profile.profileAvatar) : profile.profileAvatar}
-                          alt={profile.codename}
-                          className="w-20 h-20 rounded-full object-cover border-2 border-white shadow-sm"
-                        />
-                      ) : (
-                        <div className="w-16 h-16 rounded-full bg-white border border-[#E2E8F0] flex items-center justify-center text-[#475569]">
-                          <Lock className="w-6 h-6" aria-hidden="true" />
-                        </div>
-                      )}
-                      {profile.isSelf && (
-                        <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-[#0F172A] text-white text-xs font-medium">
-                          Your Profile
-                        </div>
-                      )}
-                      <div className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-white border border-[#E2E8F0] text-xs font-medium text-[#0F172A] flex items-center gap-1">
-                        <Lock className="w-3 h-3 text-[#475569]" aria-hidden="true" />
-                        <span>Blind</span>
-                      </div>
-                    </div>
+                    {/* Large Hero Image / Character Cover */}
+                    <div className="relative h-64 w-full overflow-hidden bg-gradient-to-br from-rose-100 via-indigo-100 to-sky-100">
+                      <img
+                        src={cardImage}
+                        alt={profile.codename}
+                        className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
 
-                    <div className="p-5 space-y-4">
-                      <div>
-                        <h3 className="font-display text-xl font-semibold text-[#0F172A]">
+                      <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
+                        {profile.isSelf ? (
+                          <span className="px-3 py-1 rounded-full bg-[#0F172A]/85 backdrop-blur-md text-white text-[11px] font-semibold">
+                            Your Profile
+                          </span>
+                        ) : (
+                          <span className="px-3 py-1 rounded-full bg-white/90 backdrop-blur-md text-[#0F172A] text-[11px] font-semibold shadow-2xs">
+                            {archetype.split('·')[0].trim()}
+                          </span>
+                        )}
+
+                        <span className="px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-md text-[11px] font-medium text-[#0F172A] inline-flex items-center gap-1 shadow-2xs">
+                          <Lock className="w-3 h-3 text-[#475569]" aria-hidden="true" />
+                          <span>{hasPublicPhoto ? 'Photo Public' : 'Character'}</span>
+                        </span>
+                      </div>
+
+                      {isLiked && !profile.isSelf && (
+                        <span className="absolute left-3.5 top-12 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-pink-500 text-white text-[11px] font-semibold shadow-md shadow-pink-500/40">
+                          <Heart className="w-3 h-3 fill-white" aria-hidden="true" />
+                          <span>{isMatched ? 'Matched' : conn?.status === 'pending' ? 'Liked · Request sent' : 'Liked'}</span>
+                        </span>
+                      )}
+
+                      <div className="absolute bottom-3.5 left-4 right-4 text-white">
+                        <h3 className="font-display text-2xl font-semibold tracking-tight leading-tight drop-shadow-xs">
                           {profile.codename}{profile.age ? `, ${profile.age}` : ''}
                         </h3>
-                        <p className="text-xs text-[#64748B] mt-0.5">
+                        <p className="text-xs text-white/85 mt-0.5">
                           {profile.city || 'Nearby'} · Active {profile.lastActive || 'recently'}
                         </p>
                       </div>
+                    </div>
 
-                      <p className="text-xs font-medium text-[#1D4ED8] bg-[#EFF6FF] px-2.5 py-1 rounded-lg inline-block">
-                        {archetype}
-                      </p>
+                    {/* Card Body */}
+                    <div className="p-4 sm:p-5 space-y-3.5 flex-1 flex flex-col justify-between">
+                      <div className="space-y-2.5">
+                        <p className="text-xs font-medium text-[#1D4ED8] bg-[#EFF6FF] px-2.5 py-1 rounded-lg inline-block">
+                          {archetype}
+                        </p>
 
-                      {profile.bio && (
-                        <p className="text-sm text-[#475569] line-clamp-2">&ldquo;{profile.bio}&rdquo;</p>
-                      )}
+                        {profile.bio && (
+                          <p className="text-sm text-[#475569] line-clamp-2 leading-relaxed">
+                            &ldquo;{profile.bio}&rdquo;
+                          </p>
+                        )}
 
-                      <Link
-                        to={profile.isSelf ? '/profile' : `/profile/${profile.uid}`}
-                        className="w-full text-center py-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-sm font-medium text-[#0F172A] min-h-[44px] flex items-center justify-center"
-                      >
-                        {profile.isSelf ? 'View My Profile' : 'View Details'}
-                      </Link>
+                        {interests.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {interests.map((tag) => (
+                              <span
+                                key={tag}
+                                className="px-2.5 py-0.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-medium text-[#475569]"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2.5 pt-1">
+                        <Link
+                          to={profile.isSelf ? '/profile' : `/profile/${profile.uid}`}
+                          className="flex-1 text-center py-2.5 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-sm font-semibold text-[#0F172A] min-h-[44px] flex items-center justify-center transition-colors"
+                        >
+                          {profile.isSelf ? 'View My Profile' : 'View Details'}
+                        </Link>
+                        {!profile.isSelf && (
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.84 }}
+                            whileHover={{ scale: 1.05 }}
+                            onClick={handleHeartToggle}
+                            aria-label={isMatched ? 'Matched' : isLiked ? `Unlike ${profile.codename}` : `Like ${profile.codename}`}
+                            className={`h-11 px-4 rounded-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                              isMatched
+                                ? 'bg-emerald-600 text-white shadow-sm'
+                                : isLiked
+                                  ? 'bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-md shadow-rose-500/25'
+                                  : 'bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200'
+                            }`}
+                          >
+                            <motion.span
+                              animate={isLiked ? { scale: [1, 1.3, 1] } : { scale: 1 }}
+                              transition={{ duration: 0.3 }}
+                              className="inline-flex"
+                            >
+                              <Heart
+                                className={`w-4 h-4 ${isLiked || isMatched ? 'fill-white' : 'fill-rose-500/15'}`}
+                                aria-hidden="true"
+                              />
+                            </motion.span>
+                            <span>{isMatched ? 'Matched' : isLiked ? 'Liked' : 'Like'}</span>
+                          </motion.button>
+                        )}
+                      </div>
                     </div>
                   </motion.article>
                 );

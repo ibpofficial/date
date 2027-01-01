@@ -56,6 +56,15 @@
   background-color: #F8FAFC;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .glass-accent {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
@@ -66,6 +75,25 @@
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+/* Pink glow for liked cards. Defined after .card-elevated (unlayered) so it
+   wins over the card's default border/shadow — Tailwind shadow utilities
+   lose to unlayered CSS and cannot be relied on here. */
+.liked-glow {
+  border-color: #f472b6;
+  box-shadow:
+    0 0 0 2px rgba(236, 72, 153, 0.45),
+    0 0 28px rgba(236, 72, 153, 0.38),
+    0 16px 36px -16px rgba(236, 72, 153, 0.5);
+}
+
+.liked-glow:hover {
+  border-color: #ec4899;
+  box-shadow:
+    0 0 0 2px rgba(236, 72, 153, 0.6),
+    0 0 40px rgba(236, 72, 153, 0.5),
+    0 20px 44px -16px rgba(236, 72, 153, 0.55);
 }
 
 /*
