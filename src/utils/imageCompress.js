@@ -1,5 +1,8 @@
 const MAX_DIMENSION = 1600;
-const MAX_BYTES = 4 * 1024 * 1024;
+// The server accepts under 4 MB, but photos travel as base64 JSON through
+// Vercel functions (4.5 MB body limit; base64 inflates ~33%). Cap the
+// compressed binary at 2 MB so the request body stays safely under it.
+const TARGET_BYTES = 2 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /**
@@ -25,13 +28,13 @@ export async function resizeAndCompressImage(file) {
 
   let quality = 0.85;
   let blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-  while (blob && blob.size > MAX_BYTES && quality > 0.4) {
+  while (blob && blob.size > TARGET_BYTES && quality > 0.35) {
     quality -= 0.15;
     blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
   }
 
-  if (!blob || blob.size > MAX_BYTES) {
-    throw new Error('Compressed image still exceeds 4 MB. Please choose a smaller photo.');
+  if (!blob || blob.size > TARGET_BYTES) {
+    throw new Error('That photo is too large to upload even after compression. Please choose a smaller photo.');
   }
 
   const base64 = await new Promise((resolve, reject) => {

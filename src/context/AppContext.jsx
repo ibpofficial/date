@@ -5,10 +5,13 @@ import {
   signInWithRedirect,
   getRedirectResult,
   signOut,
+  deleteUser,
+  reauthenticateWithPopup,
 } from 'firebase/auth';
 import { get, onValue, push, ref, remove, set, update } from 'firebase/database';
 import { auth, db, googleProvider } from '../firebase';
 import { INITIAL_USER } from '../data/demoData';
+import { toStoredPhotos } from '../utils/photos';
 
 const AppContext =
   (import.meta.env.DEV && globalThis.__UNBLUR_APP_CONTEXT__) ||
@@ -137,7 +140,11 @@ export function AppProvider({ children }) {
       ref(db, 'publicProfiles'),
       (snap) => {
         const val = snap.val() || {};
-        setPublicProfiles(Object.entries(val).map(([uid, data]) => ({ uid, id: uid, ...data })));
+        setPublicProfiles(
+          Object.entries(val)
+            .filter(([, data]) => data && typeof data === 'object')
+            .map(([uid, data]) => ({ ...data, uid, id: uid }))
+        );
       },
       (err) => {
         console.error('Firebase publicProfiles read error:', err);
@@ -233,10 +240,12 @@ export function AppProvider({ children }) {
         gender: user.gender || 'Man',
         interestedIn: user.interestedIn || 'Everyone',
         ageRange: user.preferences?.ageRange || [18, 99],
+        lookingFor: user.preferences?.lookingFor || '',
         city: user.city || '',
         pronouns: user.pronouns || '',
         bio: user.bio || '',
         looks: user.looks || {},
+        profileAvatar: user.profileAvatarPublic && user.profileAvatar ? user.profileAvatar : null,
         photoIds: (user.photos || []).map((p) => p.photoId).filter(Boolean),
         psychologyProfile: user.psychologyProfile || {},
         hiddenSections: user.hiddenSections || {
@@ -375,7 +384,67 @@ export function AppProvider({ children }) {
     setIsAuthenticated(false);
   };
 
-  const updateUser = async (updates) => {
+  const deleteAccount = async () => {
+    const currentUser = auth?.currentUser;
+    const uid = currentUser?.uid || user.id;
+
+    if (db && uid && uid !== 'user-self') {
+      try {
+        const userConnsSnap = await get(ref(db, `userConnections/${uid}`)).catch(() => null);
+        const pairKeys = userConnsSnap?.exists() ? Object.keys(userConnsSnap.val() || {}) : [];
+        await Promise.all(
+          pairKeys.flatMap((pairKey) => [
+            remove(ref(db, `connections/${pairKey}`)).catch(() => {}),
+            remove(ref(db, `chats/${pairKey}`)).catch(() => {}),
+            remove(ref(db, `reveals/${pairKey}`)).catch(() => {}),
+            remove(ref(db, `sparkConsent/${pairKey}`)).catch(() => {}),
+          ])
+        );
+
+        await Promise.all([
+          remove(ref(db, `users/${uid}`)).catch(() => {}),
+          remove(ref(db, `publicProfiles/${uid}`)).catch(() => {}),
+          remove(ref(db, `blocks/${uid}`)).catch(() => {}),
+          remove(ref(db, `userConnections/${uid}`)).catch(() => {}),
+          remove(ref(db, `blurredPhotos/${uid}`)).catch(() => {}),
+        ]);
+      } catch (err) {
+        console.error('Failed to wipe database data on account deletion:', err);
+      }
+    }
+
+    if (currentUser) {
+      try {
+        await deleteUser(currentUser);
+      } catch (err) {
+        if (err?.code === 'auth/requires-recent-login' && googleProvider) {
+          await reauthenticateWithPopup(currentUser, googleProvider);
+          await deleteUser(currentUser);
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    try {
+      sessionStorage.removeItem('unblur_auth_mode');
+    } catch {
+      // Ignore storage errors
+    }
+
+    setUser(INITIAL_USER);
+    setPublicProfiles([]);
+    setConnectionsMap({});
+    setChatMessagesMap({});
+    setRevealsMap({});
+    setSparkConsentMap({});
+    setBlockedIds([]);
+    setIsAuthenticated(false);
+  };
+
+  const updateUser = async (rawUpdates) => {
+    // Signed photo URLs expire in 1 hour: persist photo IDs only, everywhere.
+    const updates = rawUpdates?.photos ? { ...rawUpdates, photos: toStoredPhotos(rawUpdates.photos) } : rawUpdates;
     setUser((prev) => ({ ...prev, ...updates }));
     if (db && auth?.currentUser) {
       try {
@@ -386,7 +455,16 @@ export function AppProvider({ children }) {
           updates.city !== undefined ||
           updates.pronouns !== undefined ||
           updates.showLastOnline !== undefined ||
-          updates.hideFromExplore !== undefined
+          updates.hideFromExplore !== undefined ||
+          updates.photos !== undefined ||
+          updates.gender !== undefined ||
+          updates.interestedIn !== undefined ||
+          updates.age !== undefined ||
+          updates.name !== undefined ||
+          updates.preferences?.ageRange !== undefined ||
+          updates.preferences?.lookingFor !== undefined ||
+          updates.profileAvatar !== undefined ||
+          updates.profileAvatarPublic !== undefined
         ) {
           const publicPatch = {};
           if (updates.hiddenSections) publicPatch.hiddenSections = updates.hiddenSections;
@@ -394,6 +472,20 @@ export function AppProvider({ children }) {
           if (updates.city !== undefined) publicPatch.city = updates.city;
           if (updates.pronouns !== undefined) publicPatch.pronouns = updates.pronouns;
           if (updates.hideFromExplore !== undefined) publicPatch.hideFromExplore = updates.hideFromExplore;
+          if (updates.photos !== undefined) publicPatch.photoIds = toStoredPhotos(updates.photos).map((p) => p.photoId);
+          // Match-relevant fields must stay in sync, or the other person
+          // filters against stale values and you never see each other.
+          if (updates.gender !== undefined) publicPatch.gender = updates.gender;
+          if (updates.interestedIn !== undefined) publicPatch.interestedIn = updates.interestedIn;
+          if (updates.age !== undefined) publicPatch.age = Number(updates.age) || updates.age;
+          if (updates.name !== undefined) publicPatch.codename = updates.name;
+          if (updates.preferences?.ageRange !== undefined) publicPatch.ageRange = updates.preferences.ageRange;
+          if (updates.preferences?.lookingFor !== undefined) publicPatch.lookingFor = updates.preferences.lookingFor;
+          if (updates.profileAvatar !== undefined || updates.profileAvatarPublic !== undefined) {
+            const nextAvatar = updates.profileAvatar !== undefined ? updates.profileAvatar : user.profileAvatar;
+            const nextPublic = updates.profileAvatarPublic !== undefined ? updates.profileAvatarPublic : user.profileAvatarPublic;
+            publicPatch.profileAvatar = nextPublic && nextAvatar ? nextAvatar : null;
+          }
           await update(ref(db, `publicProfiles/${auth.currentUser.uid}`), sanitizeForFirebase(publicPatch));
         }
       } catch (err) {
@@ -419,6 +511,8 @@ export function AppProvider({ children }) {
     const fullPrivate = sanitizeForFirebase({
       ...user,
       ...finalData,
+      // IDs only: signed URLs expire after 1 hour and must never be stored.
+      photos: toStoredPhotos(finalData.photos || user.photos || []),
       id: uid,
       onboardingComplete: true,
       onboardingStep: 99,
@@ -437,10 +531,16 @@ export function AppProvider({ children }) {
           gender: finalData.gender || user.gender || 'Man',
           interestedIn: finalData.interestedIn || user.interestedIn || 'Everyone',
           ageRange: finalData.preferences?.ageRange || user.preferences?.ageRange || [18, 99],
+          lookingFor: finalData.preferences?.lookingFor || user.preferences?.lookingFor || '',
           city: finalData.city || user.city || '',
           pronouns: finalData.pronouns || user.pronouns || '',
           bio: finalData.bio || user.bio || '',
           looks: finalData.looks || user.looks || {},
+          profileAvatar:
+            (finalData.profileAvatarPublic ?? user.profileAvatarPublic) &&
+            (finalData.profileAvatar ?? user.profileAvatar)
+              ? finalData.profileAvatar ?? user.profileAvatar
+              : null,
           photoIds: (finalData.photos || user.photos || []).map((p) => p.photoId).filter(Boolean),
           psychologyProfile: finalData.psychologyProfile || user.psychologyProfile || {},
           hiddenSections: user.hiddenSections || {
@@ -464,6 +564,10 @@ export function AppProvider({ children }) {
     }
   };
 
+  // Every signed-in user sees all public profiles on Home/Explore/Search.
+  // No gender/age/preference filtering and no admin-only path: the only
+  // exclusions are your own card (shown separately), people you blocked,
+  // and members who hid themselves from Explore.
   const discoverableProfiles = useMemo(() => {
     return publicProfiles.filter((p) => {
       if (p.uid === user.id || blockedIds.includes(p.uid) || p.hideFromExplore) return false;
@@ -629,6 +733,7 @@ export function AppProvider({ children }) {
         signInWithGoogle,
         adminSkip,
         logout,
+        deleteAccount,
         updateUser,
         saveOnboardingStep,
         finishOnboarding,

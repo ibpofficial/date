@@ -4,7 +4,8 @@ import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
 
 export default function ExplorePage() {
-  const { discoverableProfiles } = useApp();
+  const { user, publicProfiles, discoverableProfiles } = useApp();
+  const otherCount = publicProfiles.filter((p) => p.uid !== user.id).length;
   const navigate = useNavigate();
 
   return (
@@ -37,15 +38,19 @@ export default function ExplorePage() {
                 No one in Explore right now
               </h2>
               <p className="text-sm text-[#475569] max-w-md mx-auto">
-                There are no new profiles matching your preferences at this moment. Check back as new members join.
+                {otherCount === 0
+                  ? 'You are the only member here so far. A second account appears here as soon as that person finishes onboarding.'
+                  : 'The other members are people you have blocked or who have hidden from Explore.'}
               </p>
             </div>
-            <Link
-              to="/waiting-room"
-              className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px]"
-            >
-              Enter Waiting Room
-            </Link>
+            <div className="flex items-center justify-center gap-3">
+              <Link
+                to="/waiting-room"
+                className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px]"
+              >
+                Enter Waiting Room
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="grid md:grid-cols-2 gap-6">

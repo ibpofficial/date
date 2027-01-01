@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck, Lock, Edit3, Eye, EyeOff } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import PhotoManager from '../components/PhotoManager';
+import ProfileAvatarPicker from '../components/ProfileAvatarPicker';
 import { useApp } from '../context/AppContext';
 import { formatProfileSections } from '../utils/profileFormatters';
 
@@ -109,6 +110,15 @@ export default function ProfilePage() {
             )}
           </div>
         </div>
+
+        {!previewMode && (
+          <ProfileAvatarPicker
+            avatar={user.profileAvatar || ''}
+            isPublic={Boolean(user.profileAvatarPublic)}
+            onChangeAvatar={(next) => updateUser({ profileAvatar: next })}
+            onChangePublic={(nextPub) => updateUser({ profileAvatarPublic: nextPub })}
+          />
+        )}
 
         {editingAbout && !previewMode && (
           <form onSubmit={handleSaveAbout} className="card-elevated rounded-xl p-5 space-y-4">

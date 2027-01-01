@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, User, Sliders, Bell, Lock, LogOut, Download, Ban } from 'lucide-react';
+import { ShieldCheck, User, Sliders, Bell, Lock, LogOut, Download, Ban, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 
 export default function SettingsPage() {
-  const { user, updateUser, logout, blockedIds, unblockUser } = useApp();
+  const { user, updateUser, logout, deleteAccount, blockedIds, unblockUser } = useApp();
   const { isInstalled, showInstructions, triggerInstall } = usePwaInstall();
   const navigate = useNavigate();
 
@@ -26,6 +26,10 @@ export default function SettingsPage() {
   const [verifiedOnly, setVerifiedOnly] = useState(true);
   const [notifications, setNotifications] = useState(user.notifications);
   const [saved, setSaved] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteText, setDeleteText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -58,6 +62,22 @@ export default function SettingsPage() {
   const handleSignOut = async () => {
     await logout();
     navigate('/');
+  };
+
+  const handleDeleteAccount = async () => {
+    if (deleteText.trim().toUpperCase() !== 'DELETE') {
+      setDeleteError('Type DELETE to confirm permanent account removal.');
+      return;
+    }
+    setDeleteError('');
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      navigate('/');
+    } catch (err) {
+      setDeleteError(err?.message || 'Could not delete account. Please sign out, sign back in, and try again.');
+      setDeleting(false);
+    }
   };
 
   return (
@@ -303,6 +323,81 @@ export default function SettingsPage() {
             </div>
           </div>
         </form>
+
+        {/* Danger Zone: Permanent Account Deletion */}
+        <section className="rounded-xl border border-red-200 bg-red-50/60 p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1">
+              <h2 className="font-display text-xl font-semibold text-red-950">Permanently Delete Account</h2>
+              <p className="text-xs text-red-800 leading-relaxed">
+                This permanently removes your profile, onboarding answers, photos, connections, and chat history from unblur and its database. This action cannot be undone.
+              </p>
+            </div>
+          </div>
+
+          {!showDeleteConfirm ? (
+            <button
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-red-300 bg-white hover:bg-red-100 text-red-700 text-xs font-semibold min-h-[42px]"
+            >
+              <Trash2 className="w-4 h-4" aria-hidden="true" />
+              <span>Delete my account permanently</span>
+            </button>
+          ) : (
+            <div className="space-y-3 pt-2 border-t border-red-200">
+              <label htmlFor="confirm-delete-input" className="block text-xs font-semibold text-red-900">
+                Type <span className="font-mono bg-white px-1.5 py-0.5 rounded border border-red-200">DELETE</span> to wipe all your data:
+              </label>
+              <input
+                id="confirm-delete-input"
+                type="text"
+                value={deleteText}
+                onChange={(e) => setDeleteText(e.target.value)}
+                placeholder="Type DELETE"
+                className="w-full sm:max-w-xs px-3.5 py-2.5 rounded-lg bg-white border border-red-300 text-sm text-[#0F172A] min-h-[44px]"
+              />
+              {deleteError && (
+                <p role="alert" className="text-xs font-medium text-red-700">
+                  {deleteError}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={handleDeleteAccount}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
+                >
+                  {deleting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>Deleting all data...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      <span>Confirm Permanent Delete</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => {
+                    setShowDeleteConfirm(false);
+                    setDeleteText('');
+                    setDeleteError('');
+                  }}
+                  className="px-4 py-2.5 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#475569] min-h-[44px]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
     </AppShell>
   );

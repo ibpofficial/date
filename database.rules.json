@@ -12,6 +12,12 @@
         ".write": "auth != null && auth.uid === $uid"
       }
     },
+    "blurredPhotos": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
     "userVerification": {
       ".read": "auth != null",
       "$uid": {

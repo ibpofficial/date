@@ -47,18 +47,24 @@ export default async function handler(req, res) {
       .resize({ width: 20 })
       .resize({ width: 480, kernel: sharp.kernel.cubic })
       .blur(18)
-      .jpeg({ quality: 75 })
+      .jpeg({ quality: 70 })
       .toBuffer();
 
     const photoId = crypto.randomUUID();
-    const originalPath = `originals/${user.uid}/${photoId}.jpg`;
-    const blurredPath = `blurred/${user.uid}/${photoId}.jpg`;
 
     if (!isSupabaseConfigured()) {
-      return res.status(503).json({
-        error: 'Supabase Storage is not configured. Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and SUPABASE_BUCKET.',
+      const blurredDataUrl = `data:image/jpeg;base64,${blurredBuffer.toString('base64')}`;
+      return res.status(200).json({
+        photoId,
+        storageMode: 'rtdb',
+        signedBlurredUrl: blurredDataUrl,
+        blurredDataUrl,
+        expiresInSeconds: 0,
       });
     }
+
+    const originalPath = `originals/${user.uid}/${photoId}.jpg`;
+    const blurredPath = `blurred/${user.uid}/${photoId}.jpg`;
 
     await uploadToSupabase(originalPath, cleanOriginal, 'image/jpeg');
     await uploadToSupabase(blurredPath, blurredBuffer, 'image/jpeg');
@@ -66,10 +72,14 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       photoId,
+      storageMode: 'supabase',
       blurredPath,
+      // For immediate preview only. Clients must store the photoId, never this URL.
       signedBlurredUrl,
+      expiresInSeconds: 3600,
     });
   } catch (err) {
-    return res.status(500).json({ error: err?.message || 'Failed to process photo' });
+    console.error('[api/photos/upload] failed:', err?.message || err);
+    return res.status(500).json({ error: 'We could not process that photo. Please try again.' });
   }
 }

@@ -22,14 +22,25 @@ export default async function handler(req, res) {
   }
 
   if (!isSupabaseConfigured()) {
-    return res.status(200).json({ signedUrls: [] });
+    return res.status(503).json({ error: 'Photo storage is not configured on the server yet.' });
   }
 
-  const signedUrls = await Promise.all(
-    photoIds.slice(0, 6).map((pid) => createSignedSupabaseUrl(`blurred/${targetUid}/${pid}.jpg`, 3600))
+  // Fresh 1-hour signed URLs, keyed by photoId so one missing photo cannot
+  // shift the others out of place.
+  const entries = await Promise.all(
+    photoIds.slice(0, 6).map(async (pid) => {
+      const url = await createSignedSupabaseUrl(`blurred/${targetUid}/${pid}.jpg`, 3600);
+      return [pid, url];
+    })
   );
+  const urlsByPhotoId = {};
+  for (const [pid, url] of entries) {
+    if (url) urlsByPhotoId[pid] = url;
+  }
 
   return res.status(200).json({
-    signedUrls: signedUrls.filter(Boolean),
+    urlsByPhotoId,
+    signedUrls: Object.values(urlsByPhotoId),
+    expiresInSeconds: 3600,
   });
 }

@@ -5,6 +5,7 @@ import { ArrowLeft, ShieldCheck, Upload, Camera, CheckCircle2, Sparkles } from '
 import { useApp } from '../context/AppContext';
 import { auth } from '../firebase';
 import PhotoManager from '../components/PhotoManager';
+import ProfileAvatarPicker from '../components/ProfileAvatarPicker';
 import {
   FridaySceneScreen,
   SocialBatteryScreen,
@@ -63,6 +64,8 @@ export default function OnboardingPage() {
   const [lookDescription, setLookDescription] = useState(user.looks?.lookDescription || '');
   const [idFile, setIdFile] = useState(null);
   const [photos, setPhotos] = useState(user.photos || []);
+  const [profileAvatar, setProfileAvatar] = useState(user.profileAvatar || '');
+  const [profileAvatarPublic, setProfileAvatarPublic] = useState(Boolean(user.profileAvatarPublic));
   const [selfieFile, setSelfieFile] = useState(null);
   const [verifyingFace, setVerifyingFace] = useState(false);
   const [faceStatus, setFaceStatus] = useState(null);
@@ -184,6 +187,8 @@ export default function OnboardingPage() {
       },
       photos,
       profilePhotosCount: photos.length,
+      profileAvatar,
+      profileAvatarPublic,
       verificationLevel: faceStatus?.verified ? 'Level 2 — Photo matched' : 'Level 1 — Registered',
       psychologyProfile: payload,
     });
@@ -419,6 +424,20 @@ export default function OnboardingPage() {
                       <input type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => { setSelfieFile(e.target.files?.[0] || null); setFaceStatus(null); }} />
                     </label>
                   </div>
+
+                  <ProfileAvatarPicker
+                    compact
+                    avatar={profileAvatar}
+                    isPublic={profileAvatarPublic}
+                    onChangeAvatar={(next) => {
+                      setProfileAvatar(next);
+                      updateUser({ profileAvatar: next });
+                    }}
+                    onChangePublic={(nextPub) => {
+                      setProfileAvatarPublic(nextPub);
+                      updateUser({ profileAvatarPublic: nextPub });
+                    }}
+                  />
 
                   <PhotoManager
                     photos={photos}

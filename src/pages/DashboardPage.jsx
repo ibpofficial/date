@@ -23,6 +23,7 @@ export default function DashboardPage() {
           age: user.age || '',
           city: user.city || '',
           bio: user.bio || '',
+          profileAvatar: user.profileAvatar || '',
           psychologyProfile: user.psychologyProfile || {},
           lastActive: 'Just now',
         }
@@ -90,14 +91,14 @@ export default function DashboardPage() {
             <div className="card-elevated rounded-xl p-10 text-center space-y-3">
               <Users className="w-8 h-8 text-[#64748B] mx-auto" aria-hidden="true" />
               <h3 className="font-display text-xl font-semibold text-[#0F172A]">
-                No matching profiles yet
+                No other profiles yet
               </h3>
               <p className="text-sm text-[#475569] max-w-md mx-auto">
                 {user.id === 'user-self'
                   ? 'You are in Admin Preview mode without a Google sign-in. Sign in with a Google account to see live profiles from Firebase.'
-                  : otherProfilesCount > 0
-                    ? `${otherProfilesCount} member(s) are on unblur, but none match your current gender or age range preferences.`
-                    : 'Your profile is saved, and you are the only member here so far. Sign in with a second Google account to test matching and live discovery.'}
+                  : otherProfilesCount === 0
+                    ? 'Your profile is saved, and you are the only member here so far. A second Google account appears here as soon as that person finishes onboarding.'
+                    : `The other ${otherProfilesCount === 1 ? 'member is' : 'members are'} hidden because you blocked ${otherProfilesCount === 1 ? 'them' : 'them'}, or they hid from Explore in Settings.`}
               </p>
               <div className="pt-2 flex items-center justify-center gap-3">
                 {otherProfilesCount > 0 && (
@@ -105,7 +106,7 @@ export default function DashboardPage() {
                     to="/settings"
                     className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] text-sm font-medium min-h-[44px]"
                   >
-                    Adjust Preferences
+                    Open Settings
                   </Link>
                 )}
                 <Link
@@ -130,9 +131,17 @@ export default function DashboardPage() {
                     className="card-elevated rounded-xl overflow-hidden flex flex-col justify-between transition-shadow hover:shadow-md"
                   >
                     <div className="relative h-36 bg-[#F1F5F9] border-b border-[#E2E8F0] flex items-center justify-center">
-                      <div className="w-16 h-16 rounded-full bg-white border border-[#E2E8F0] flex items-center justify-center text-[#475569]">
-                        <Lock className="w-6 h-6" aria-hidden="true" />
-                      </div>
+                      {((profile.isSelf && (user.profileAvatar || profile.profileAvatar)) || (!profile.isSelf && profile.profileAvatar)) ? (
+                        <img
+                          src={profile.isSelf ? (user.profileAvatar || profile.profileAvatar) : profile.profileAvatar}
+                          alt={profile.codename}
+                          className="w-20 h-20 rounded-full object-cover border-2 border-white shadow-sm"
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-full bg-white border border-[#E2E8F0] flex items-center justify-center text-[#475569]">
+                          <Lock className="w-6 h-6" aria-hidden="true" />
+                        </div>
+                      )}
                       {profile.isSelf && (
                         <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-[#0F172A] text-white text-xs font-medium">
                           Your Profile

@@ -74,6 +74,9 @@ export function formatProfileSections(profile) {
     about: {
       nickname: profile?.codename || profile?.name || 'Member',
       age: profile?.age || '—',
+      gender: profile?.gender || 'Not specified',
+      interestedIn: profile?.interestedIn || 'Not specified',
+      lookingFor: profile?.lookingFor || profile?.preferences?.lookingFor || 'Not specified',
       city: profile?.city || 'Not specified',
       pronouns: profile?.pronouns || 'Not specified',
       bio: profile?.bio || '',
@@ -86,6 +89,7 @@ export function formatProfileSections(profile) {
       fridayScene: findLabel(FRIDAY_SCENES, vibe.fridayScene, 'title') || 'Not specified',
       socialBattery:
         vibe.socialBattery !== undefined ? `${vibe.socialBattery}%` : 'Not specified',
+      socialBatteryNum: typeof vibe.socialBattery === 'number' ? vibe.socialBattery : null,
       textingRhythm: findLabel(TEXTING_RHYTHMS, vibe.textingRhythm, 'title') || 'Not specified',
       humor: findLabel(HUMOR_STYLES, vibe.humor, 'label') || 'Not specified',
       thisOrThat: thisOrThatLabels,
@@ -107,6 +111,7 @@ export function formatProfileSections(profile) {
         TRUST_STAGES.find((t) => t.stage === emotional.trustPace)?.title || 'Not specified',
       affection: affectionLabels,
       lifeCompass: getCompassLabel(compass.x, compass.y),
+      lifeCompassCoords: compass,
       dealbreakers: dealbreakerList,
     },
   };

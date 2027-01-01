@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Menu, X, Home, MessageSquare, Compass, Search, Shield, Settings, LogOut } from 'lucide-react';
+import { Menu, X, Home, MessageSquare, Compass, Search, Shield, Settings, LogOut, User } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UnblurLogo from './UnblurLogo';
 
@@ -83,9 +83,23 @@ export default function AppShell({ children }) {
             </Link>
             <Link
               to="/profile"
-              className="text-sm font-medium text-[#0F172A] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-3.5 py-2 rounded-full transition-colors"
+              aria-label="Profile"
+              className="flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl hover:bg-[#F1F5F9] transition-colors"
             >
-              {user.name || 'Profile'}
+              <span className="w-8 h-8 rounded-full overflow-hidden border border-[#CBD5E1] bg-[#F1F5F9] flex items-center justify-center">
+                {user.profileAvatar || user.photoURL ? (
+                  <img
+                    src={user.profileAvatar || user.photoURL}
+                    alt={user.name || 'Profile'}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <User className="w-4 h-4 text-[#475569]" aria-hidden="true" />
+                )}
+              </span>
+              <span className="text-[10px] font-semibold text-[#475569] leading-none">
+                Profile
+              </span>
             </Link>
             <button
               type="button"

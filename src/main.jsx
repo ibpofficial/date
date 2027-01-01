@@ -22,7 +22,17 @@ class ErrorBoundary extends Component {
             <p className="text-sm text-[#475569]">{this.state.message}</p>
             <button
               type="button"
-              onClick={() => window.location.assign('/')}
+              onClick={async () => {
+                try {
+                  if ('caches' in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map((k) => caches.delete(k)));
+                  }
+                } catch {
+                  // Ignore cache clear error
+                }
+                window.location.assign(`/?reload=${Date.now()}`);
+              }}
               className="px-5 py-2.5 rounded-lg bg-[#0F172A] text-white text-sm font-medium"
             >
               Reload App
