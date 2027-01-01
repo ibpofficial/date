@@ -17,6 +17,7 @@
     "@capacitor-firebase/authentication": "^9.0.0",
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
+    "@capacitor/push-notifications": "^9.0.3",
     "@tailwindcss/vite": "^4.3.5",
     "@tensorflow-models/coco-ssd": "^2.2.3",
     "@tensorflow/tfjs": "^4.22.0",

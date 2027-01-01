@@ -3,6 +3,7 @@ import { verifyFirebaseToken } from '../_lib/auth.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 import { getAdminDb, isFirebaseAdminConfigured } from '../_lib/firebaseAdmin.js';
 import { runServerGate } from '../_lib/moderation.js';
+import { sendPushToUser } from '../_lib/push.js';
 
 const BLOCK_REASONS = {
   number: 'Sharing phone numbers is not permitted for your safety.',
@@ -226,6 +227,18 @@ export default async function handler(req, res) {
     createdAt: now,
     ...(isWarnedDelivery ? { warned: true } : {}),
   });
+
+  // Send background push notification to the recipient (never log message text)
+  const otherNotifSnap = await adminDb.ref(`users/${otherUid}/notifications/messages`).get();
+  if (otherNotifSnap.val() !== false) {
+    const senderName = senderData.name || 'Your match';
+    const preview = isWarnedDelivery ? 'Sent a message (tap to view)' : trimmed.slice(0, 80);
+    await sendPushToUser(adminDb, otherUid, {
+      title: `${senderName} 💬`,
+      body: preview,
+      url: `/chat/${pairKey}`,
+    });
+  }
 
   return res.status(200).json({
     result: 'send',

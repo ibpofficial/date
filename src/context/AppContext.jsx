@@ -21,6 +21,7 @@ import {
   showPwaNotification,
   requestNotificationPermission,
   registerFcmPushToken,
+  getNotificationPermission,
 } from '../utils/notifications';
 
 const AppContext =
@@ -711,6 +712,23 @@ export function AppProvider({ children }) {
     });
   }, [publicProfiles, user.id, blockedIds]);
 
+  const notifyServerEvent = async ({ type, targetUid, pairKey = '' }) => {
+    if (!auth?.currentUser || !targetUid || targetUid === user.id) return;
+    try {
+      const token = await auth.currentUser.getIdToken();
+      await fetch('/api/notifications/event', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ type, targetUid, pairKey }),
+      });
+    } catch {
+      // Non-blocking push notification trigger
+    }
+  };
+
   const sendConnectionRequest = async (targetProfile, note = '') => {
     if (!db || !user.id) return null;
     const targetUid = targetProfile.uid || targetProfile.id;
@@ -738,12 +756,18 @@ export function AppProvider({ children }) {
     });
     await set(ref(db, `userConnections/${user.id}/${pairKey}`), true).catch(() => {});
     await set(ref(db, `userConnections/${targetUid}/${pairKey}`), true).catch(() => {});
+    notifyServerEvent({ type: 'like_sent', targetUid, pairKey });
     return pairKey;
   };
 
   const acceptConnection = async (pairKey) => {
     if (!db) return;
     await update(ref(db, `connections/${pairKey}`), { status: 'accepted', acceptedAt: Date.now() });
+    const conn = connectionsMap[pairKey];
+    const otherUid = conn ? (conn.fromUid === user.id ? conn.toUid : conn.fromUid) : '';
+    if (otherUid) {
+      notifyServerEvent({ type: 'match_accepted', targetUid: otherUid, pairKey });
+    }
   };
 
   const unmatchConnection = async (pairKey) => {
@@ -819,6 +843,9 @@ export function AppProvider({ children }) {
   const requestImageAccess = async (pairKey) => {
     if (!db || !user.id) return;
     await set(ref(db, `reveals/${pairKey}/requests/${user.id}`), Date.now());
+    const conn = connectionsMap[pairKey];
+    const otherUid = conn ? (conn.fromUid === user.id ? conn.toUid : conn.fromUid) : '';
+    if (otherUid) notifyServerEvent({ type: 'image_requested', targetUid: otherUid, pairKey });
   };
 
   const grantImageAccess = async (pairKey, granteeUid, durationMinutes) => {
@@ -831,6 +858,7 @@ export function AppProvider({ children }) {
       grantedAt: Date.now(),
     });
     await remove(ref(db, `reveals/${pairKey}/requests/${granteeUid}`)).catch(() => {});
+    if (granteeUid) notifyServerEvent({ type: 'image_granted', targetUid: granteeUid, pairKey });
   };
 
   const revokeImageAccess = async (pairKey) => {
@@ -1089,13 +1117,32 @@ export function AppProvider({ children }) {
   const enablePushNotifications = async () => {
     const perm = await requestNotificationPermission();
     if (perm === 'granted') {
-      const fcmToken = await registerFcmPushToken();
-      if (fcmToken && db && auth?.currentUser) {
-        await set(ref(db, `users/${auth.currentUser.uid}/fcmTokens/${fcmToken}`), true).catch(() => {});
-      }
+      const saveToken = (fcmToken) => {
+        if (fcmToken && db && auth?.currentUser) {
+          set(ref(db, `users/${auth.currentUser.uid}/fcmTokens/${fcmToken}`), true).catch(() => {});
+        }
+      };
+      const fcmToken = await registerFcmPushToken(saveToken);
+      if (fcmToken) saveToken(fcmToken);
     }
     return perm;
   };
+
+  // Auto-register push token on sign-in (native Capacitor always, or Web PWA if granted)
+  useEffect(() => {
+    if (!isAuthenticated || !db || !auth?.currentUser) return;
+    const perm = getNotificationPermission();
+    if (Capacitor.isNativePlatform() || perm === 'granted') {
+      const saveToken = (fcmToken) => {
+        if (fcmToken && db && auth?.currentUser) {
+          set(ref(db, `users/${auth.currentUser.uid}/fcmTokens/${fcmToken}`), true).catch(() => {});
+        }
+      };
+      registerFcmPushToken(saveToken).then((tok) => {
+        if (tok) saveToken(tok);
+      }).catch(() => {});
+    }
+  }, [isAuthenticated, user.id]);
 
   return (
     <AppContext.Provider

@@ -15,6 +15,7 @@ import {
   Compass,
   BatteryCharging,
   User,
+  Flower2,
 } from 'lucide-react';
 import { get, ref } from 'firebase/database';
 import { auth, db } from '../firebase';
@@ -104,6 +105,7 @@ export default function MatchDetailPage() {
 
   const pairKey = getPairKey(user.id, profile.uid);
   const conn = connectionsMap[pairKey];
+  const isMatched = conn?.status === 'accepted';
   const hidden = profile.hiddenSections || {};
   const sections = formatProfileSections(profile);
   const viewerSections = formatProfileSections(user);
@@ -162,7 +164,18 @@ export default function MatchDetailPage() {
         </div>
       </header>
 
-      <div className="relative w-full h-56 sm:h-72 bg-[#E2E8F0] border-b border-[#E2E8F0] flex items-center justify-center overflow-hidden">
+      <div
+        className={`relative w-full h-56 sm:h-72 bg-[#E2E8F0] border-b flex items-center justify-center overflow-hidden ${
+          isMatched ? 'border-b-4 border-emerald-400 ring-4 ring-rose-100' : 'border-[#E2E8F0]'
+        }`}
+      >
+        {isMatched && (
+          <>
+            <span aria-hidden="true" className="absolute top-3 left-3 z-10 text-xl select-none">🌸</span>
+            <span aria-hidden="true" className="absolute bottom-3 left-3 z-10 text-xl select-none">🌷</span>
+            <span aria-hidden="true" className="absolute bottom-3 right-3 z-10 text-xl select-none">🌺</span>
+          </>
+        )}
         {blurredUrls.length > 0 ? (
           <div className="w-full h-full grid grid-cols-3 gap-1">
             {blurredUrls.slice(0, 3).map((url, idx) => (
@@ -178,17 +191,31 @@ export default function MatchDetailPage() {
           <img
             src={profile.profileAvatar || profile.selectedAvatar || buildAvatarUrl('adventurer', profile.uid || 'unblur')}
             alt={sections.about.nickname}
-            className="w-28 h-28 rounded-full object-cover border-4 border-white bg-white shadow-md"
+            className={`w-28 h-28 rounded-full object-cover border-4 bg-white shadow-md ${
+              isMatched ? 'border-emerald-400 ring-4 ring-rose-200' : 'border-white'
+            }`}
           />
         )}
         <div className="absolute top-4 right-4 sm:right-8 px-3 py-1.5 rounded-full bg-white/95 border border-[#E2E8F0] text-xs font-medium text-[#0F172A] flex items-center gap-1.5 shadow-sm">
           <Lock className="w-3.5 h-3.5 text-[#475569]" aria-hidden="true" />
-          <span>Photos Hidden Until Mutual Reveal</span>
+          <span>Photos Hidden Until Timed Access</span>
         </div>
       </div>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 pb-28 md:pb-10 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 border-b border-[#E2E8F0] pb-6">
+        <div
+          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-5 pb-6 ${
+            isMatched
+              ? 'relative rounded-2xl border-2 border-emerald-300 ring-2 ring-rose-100 bg-gradient-to-br from-emerald-50/40 via-white to-rose-50/40 p-5'
+              : 'border-b border-[#E2E8F0]'
+          }`}
+        >
+          {isMatched && (
+            <>
+              <span aria-hidden="true" className="absolute -top-3 -left-2 text-lg select-none">🌸</span>
+              <span aria-hidden="true" className="absolute -top-3 -right-2 text-lg select-none">🌺</span>
+            </>
+          )}
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-semibold">
@@ -270,10 +297,10 @@ export default function MatchDetailPage() {
             {conn?.status === 'accepted' && (
               <Link
                 to={`/chat/${pairKey}`}
-                className="px-6 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px] inline-flex items-center gap-2"
+                className="px-6 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold min-h-[44px] inline-flex items-center gap-2 shadow-md shadow-emerald-600/20"
               >
-                <MessageSquare className="w-4 h-4" aria-hidden="true" />
-                <span>Open DM</span>
+                <Flower2 className="w-4 h-4" aria-hidden="true" />
+                <span>Open DM 🌸</span>
               </Link>
             )}
 
@@ -330,48 +357,62 @@ export default function MatchDetailPage() {
             transition={{ duration: 0.2 }}
             className="space-y-6"
           >
-            {/* Tab 1: About */}
+            {/* Tab 1: About (Identity & Basics) */}
             {!hidden.about && activeTab === 'about' && (
-              <section className="space-y-4">
-                <h2 className="font-display text-2xl font-semibold text-[#0F172A]">About</h2>
-
-                {aboutChips.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {aboutChips.map((chip) => (
-                      <span
-                        key={chip}
-                        className="px-3.5 py-1.5 rounded-full bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A]"
-                      >
-                        {chip}
+              <section className="space-y-5">
+                <div className="rounded-2xl border border-[#E2E8F0] bg-gradient-to-br from-rose-50/60 via-white to-sky-50/60 p-5 sm:p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-display text-2xl font-semibold text-[#0F172A]">Identity &amp; Basics ✨</h2>
+                    {isMatched && (
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold">
+                        <Flower2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        Matched
                       </span>
-                    ))}
+                    )}
                   </div>
-                )}
 
-                {[
-                  { title: 'Bio', text: sections.about.bio },
-                  { title: 'What They Like', text: profile.likesSummary },
-                  { title: 'Describe Yourself', text: sections.about.describeYourself },
-                  { title: 'Their Perfect Day', text: sections.about.perfectDay },
-                  { title: "What They're Looking For", text: sections.about.lookingForNote },
-                  { title: 'Look Description', text: sections.about.lookDescription },
-                ]
-                  .filter((item) => Boolean(item.text))
-                  .map((item) => (
-                    <div key={item.title} className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">{item.title}</p>
-                        <button
-                          type="button"
-                          onClick={() => handleAskAbout(`I loved what you wrote under ${item.title} — tell me more!`)}
-                          className="px-3 py-1 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] hover:bg-[#0F172A] hover:text-white text-[11px] font-semibold text-[#0F172A] transition-colors"
+                  {aboutChips.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {aboutChips.map((chip) => (
+                        <span
+                          key={chip}
+                          className="px-3.5 py-1.5 rounded-full bg-white/95 border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] shadow-2xs"
                         >
-                          Ask about this
-                        </button>
-                      </div>
-                      <p className="text-sm text-[#0F172A] leading-relaxed">{item.text}</p>
+                          {chip}
+                        </span>
+                      ))}
                     </div>
-                  ))}
+                  )}
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {[
+                    { title: 'Bio', emoji: '💭', tint: 'border-rose-200 bg-rose-50/25', text: sections.about.bio },
+                    { title: 'What They Like', emoji: '💖', tint: 'border-pink-200 bg-pink-50/25', text: profile.likesSummary },
+                    { title: 'Describe Yourself', emoji: '✨', tint: 'border-amber-200 bg-amber-50/25', text: sections.about.describeYourself },
+                    { title: 'Their Perfect Day', emoji: '☀️', tint: 'border-sky-200 bg-sky-50/25', text: sections.about.perfectDay },
+                    { title: "What They're Looking For", emoji: '🧭', tint: 'border-emerald-200 bg-emerald-50/25', text: sections.about.lookingForNote },
+                    { title: 'Look Description', emoji: '🪞', tint: 'border-violet-200 bg-violet-50/25', text: sections.about.lookDescription },
+                  ]
+                    .filter((item) => Boolean(item.text))
+                    .map((item) => (
+                      <div key={item.title} className={`border rounded-2xl p-5 space-y-2.5 ${item.tint}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+                            {item.emoji} {item.title}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleAskAbout(`I loved what you wrote under ${item.title} — tell me more!`)}
+                            className="px-3 py-1 rounded-full bg-white border border-[#E2E8F0] hover:bg-[#0F172A] hover:text-white text-[11px] font-semibold text-[#0F172A] transition-colors"
+                          >
+                            Ask about this
+                          </button>
+                        </div>
+                        <p className="text-sm text-[#0F172A] leading-relaxed">{item.text}</p>
+                      </div>
+                    ))}
+                </div>
 
                 {Array.isArray(profile.vibeImages) && profile.vibeImages.length > 0 && (
                   <div className="space-y-2.5">
@@ -696,10 +737,10 @@ export default function MatchDetailPage() {
         {conn?.status === 'accepted' && (
           <Link
             to={`/chat/${pairKey}`}
-            className="flex-1 py-2.5 rounded-full bg-[#0F172A] text-white text-sm font-semibold min-h-[44px] inline-flex items-center justify-center gap-2"
+            className="flex-1 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold min-h-[44px] inline-flex items-center justify-center gap-2"
           >
-            <MessageSquare className="w-4 h-4" aria-hidden="true" />
-            <span>Open DM</span>
+            <Flower2 className="w-4 h-4" aria-hidden="true" />
+            <span>Open DM 🌸</span>
           </Link>
         )}
       </div>
