@@ -1,20 +1,41 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Lock, Unlock, ArrowLeft, ShieldAlert } from 'lucide-react';
+import { Lock, Unlock, ArrowLeft, ShieldAlert, Clock } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
 import { auth } from '../firebase';
 
+const GRANT_DURATIONS = [
+  { label: '5 min', mins: 5 },
+  { label: '15 min', mins: 15 },
+  { label: '1 hour', mins: 60 },
+  { label: '24 hours', mins: 1440 },
+];
+
 export default function MutualRevealPage() {
   const { id } = useParams();
-  const { chats, setRevealConsent, blockUser } = useApp();
+  const { chats, requestImageAccess, grantImageAccess, revokeImageAccess, blockUser } = useApp();
   const chat = chats.find((c) => c.id === id);
   const [originalUrls, setOriginalUrls] = useState([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const otherGrant = chat?.imageAccess?.otherGrantToMe;
+  const otherGrantActive = Boolean(otherGrant && Number(otherGrant.expiresAt) > nowMs);
+  const myGrant = chat?.imageAccess?.myGrantToOther;
+  const myGrantActive = Boolean(myGrant && Number(myGrant.expiresAt) > nowMs);
 
   useEffect(() => {
     let active = true;
     async function loadOriginals() {
-      if (!chat?.isRevealed || !chat.photoIds?.length || !auth?.currentUser) return;
+      if (!otherGrantActive || !chat?.photoIds?.length || !auth?.currentUser) {
+        if (active) setOriginalUrls([]);
+        return;
+      }
       try {
         const token = await auth.currentUser.getIdToken();
         const res = await fetch('/api/photos/reveal', {
@@ -36,7 +57,7 @@ export default function MutualRevealPage() {
     }
     loadOriginals();
     return () => { active = false; };
-  }, [chat?.isRevealed, chat?.otherUid, chat?.photoIds]);
+  }, [otherGrantActive, chat?.otherUid, chat?.photoIds]);
 
   if (!chat) {
     return (
@@ -64,7 +85,7 @@ export default function MutualRevealPage() {
 
         <div className="card-elevated rounded-xl p-8 space-y-6 text-center">
           <div className="w-16 h-16 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] flex items-center justify-center mx-auto">
-            {chat.isRevealed ? (
+            {otherGrantActive ? (
               <Unlock className="w-6 h-6 text-[#166534]" aria-hidden="true" />
             ) : (
               <Lock className="w-6 h-6 text-[#0F172A]" aria-hidden="true" />
@@ -73,16 +94,16 @@ export default function MutualRevealPage() {
 
           <div className="space-y-2">
             <h1 className="font-display text-3xl font-semibold text-[#0F172A]">
-              {chat.isRevealed ? `Photos Unlocked with ${chat.codename}` : `Mutual Reveal with ${chat.codename}`}
+              {otherGrantActive ? `Timed Photo Access from ${chat.codename}` : `Photo Access with ${chat.codename}`}
             </h1>
             <p className="text-sm text-[#475569] leading-relaxed">
-              {chat.isRevealed
-                ? 'Both of you opted in to reveal. You can revoke future access anytime.'
-                : 'Nothing is shown until both people privately switch on "I\'m open to reveal".'}
+              {otherGrantActive
+                ? `${chat.codename} granted you temporary access to view their photos. Access expires automatically.`
+                : 'Photos stay blurred until the owner grants you timed access. You can also share timed access to your photos.'}
             </p>
           </div>
 
-          {chat.isRevealed && originalUrls.length > 0 && (
+          {otherGrantActive && originalUrls.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {originalUrls.map((url, idx) => (
                 <img
@@ -95,18 +116,64 @@ export default function MutualRevealPage() {
             </div>
           )}
 
-          <label className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer text-left">
-            <div>
-              <span className="block text-sm font-semibold text-[#0F172A]">I&apos;m open to reveal</span>
-              <span className="block text-xs text-[#64748B]">Private until {chat.codename} also opts in</span>
+          {!otherGrantActive && (
+            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-3 text-left">
+              <div>
+                <span className="block text-sm font-semibold text-[#0F172A]">View {chat.codename}&apos;s photos</span>
+                <span className="block text-xs text-[#64748B]">
+                  {chat.imageAccess?.iRequested ? 'Request sent — waiting for their timed grant' : 'Ask them for temporary photo access'}
+                </span>
+              </div>
+              {chat.imageAccess?.iRequested ? (
+                <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] text-xs font-medium text-[#475569]">
+                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                  Requested
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => requestImageAccess(chat.pairKey)}
+                  className="px-4 py-2 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold"
+                >
+                  Request Access
+                </button>
+              )}
             </div>
-            <input
-              type="checkbox"
-              checked={Boolean(chat.userConsentedReveal)}
-              onChange={(e) => setRevealConsent(chat.pairKey, e.target.checked)}
-              className="w-5 h-5 accent-[#0F172A]"
-            />
-          </label>
+          )}
+
+          <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3 text-left">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <span className="block text-sm font-semibold text-[#0F172A]">Share your photos with {chat.codename}</span>
+                <span className="block text-xs text-[#64748B]">
+                  {myGrantActive
+                    ? `Active (${Math.max(1, Math.ceil((myGrant.expiresAt - nowMs) / 60000))}m remaining)`
+                    : 'Choose how long they can view your original photos'}
+                </span>
+              </div>
+              {myGrantActive && (
+                <button
+                  type="button"
+                  onClick={() => revokeImageAccess(chat.pairKey)}
+                  className="px-3 py-1.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-semibold hover:bg-red-100"
+                >
+                  Revoke Now
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {GRANT_DURATIONS.map((opt) => (
+                <button
+                  key={opt.mins}
+                  type="button"
+                  onClick={() => grantImageAccess(chat.pairKey, chat.otherUid, opt.mins)}
+                  className="px-3.5 py-1.5 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#0F172A] hover:text-white text-xs font-medium text-[#0F172A] transition-colors"
+                >
+                  Grant {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="flex items-start gap-2 text-left text-xs text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3.5">
             <ShieldAlert className="w-4 h-4 text-[#0F172A] flex-shrink-0 mt-0.5" aria-hidden="true" />
@@ -115,7 +182,7 @@ export default function MutualRevealPage() {
             </span>
           </div>
 
-          {chat.isRevealed && (
+          {(otherGrantActive || myGrantActive) && (
             <button
               type="button"
               onClick={() => blockUser(chat.otherUid)}

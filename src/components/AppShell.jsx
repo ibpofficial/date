@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Menu, X, Home, MessageSquare, Compass, Search, Heart, Shield, Settings, LogOut, User, Bell } from 'lucide-react';
-import { useApp, isAdminEmail } from '../context/AppContext';
+import { useApp } from '../context/AppContext';
 import UnblurLogo from './UnblurLogo';
 
 const PRIMARY_NAV = [
@@ -30,7 +30,7 @@ export default function AppShell({ children }) {
   };
   const { user, logout, likedProfiles, pendingIncoming, inAppNotifications, dismissNotification } = useApp();
   const likedCount = (likedProfiles?.length || 0) + (pendingIncoming?.length || 0);
-  const isAdmin = Boolean(user.isAdmin || isAdminEmail(user.email));
+  const isAdmin = Boolean(user.isAdmin);
 
   const handleLogout = async () => {
     await logout();

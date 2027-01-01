@@ -6,13 +6,21 @@ const FIREBASE_DB_URL = (
   process.env.FIREBASE_DATABASE_URL || 'https://unblur-1852a-default-rtdb.firebaseio.com'
 ).replace(/\/$/, '');
 
-async function checkMutualConsent(requesterUid, targetUid, idToken) {
-  const pairKey = [requesterUid, targetUid].sort().join('_');
+async function checkTimedGrant(viewerUid, ownerUid, idToken) {
+  const pairKey = [viewerUid, ownerUid].sort().join('_');
   const authParam = process.env.FIREBASE_DATABASE_SECRET || idToken;
-  const res = await fetch(`${FIREBASE_DB_URL}/reveals/${pairKey}.json?auth=${authParam}`);
-  if (!res.ok) return false;
-  const data = await res.json();
-  return Boolean(data && data[requesterUid] === true && data[targetUid] === true);
+
+  const [grantRes, connRes] = await Promise.all([
+    fetch(`${FIREBASE_DB_URL}/reveals/${pairKey}/grants/${ownerUid}.json?auth=${authParam}`),
+    fetch(`${FIREBASE_DB_URL}/connections/${pairKey}/status.json?auth=${authParam}`),
+  ]);
+
+  if (!grantRes.ok || !connRes.ok) return false;
+  const [grant, status] = await Promise.all([grantRes.json(), connRes.json()]);
+  if (status !== 'accepted') return false;
+  if (!grant || grant.granteeUid !== viewerUid) return false;
+  const expiresAt = Number(grant.expiresAt);
+  return Number.isFinite(expiresAt) && expiresAt > Date.now();
 }
 
 export default async function handler(req, res) {
@@ -35,9 +43,9 @@ export default async function handler(req, res) {
   }
 
   if (user.uid !== targetUid) {
-    const consented = await checkMutualConsent(user.uid, targetUid, user.idToken);
-    if (!consented) {
-      return res.status(403).json({ error: 'Mutual consent required before viewing original photos.' });
+    const granted = await checkTimedGrant(user.uid, targetUid, user.idToken);
+    if (!granted) {
+      return res.status(403).json({ error: 'Active timed photo access grant required.' });
     }
   }
 

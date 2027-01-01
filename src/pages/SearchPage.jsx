@@ -56,9 +56,7 @@ function scoreProfileMatch(profile, rawQuery) {
     profile.likesSummary || '',
     profile.gender || '',
     profile.lookingFor || '',
-    profile.occupation || '',
     profile.education || '',
-    profile.college || '',
     interests,
     archetype,
   ]

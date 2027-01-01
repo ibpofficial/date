@@ -8,6 +8,7 @@ import AmbientHeartsBg from '../components/AmbientHeartsBg';
 
 export default function AuthPage() {
   const [authMode, setAuthMode] = useState('login');
+  const [aiConsent, setAiConsent] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { user, isAuthenticated, authLoading, signInWithGoogle } = useApp();
@@ -21,9 +22,13 @@ export default function AuthPage() {
       setError('Google sign-in is blocked inside this app. Please open this page in Chrome or Safari.');
       return;
     }
+    if (authMode === 'signup' && !aiConsent) {
+      setError('Please confirm that you understand messages are checked for abuse, including by AI.');
+      return;
+    }
     setLoading(true);
     try {
-      await signInWithGoogle(authMode);
+      await signInWithGoogle(authMode, { aiModerationConsent: aiConsent });
     } catch (err) {
       const code = err?.code || '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -159,6 +164,23 @@ export default function AuthPage() {
               Sign up
             </button>
           </div>
+
+          {authMode === 'signup' && (
+            <label className="flex items-start gap-2.5 text-left text-xs text-[#475569] bg-white/85 border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={aiConsent}
+                onChange={(e) => {
+                  setAiConsent(e.target.checked);
+                  if (error) setError('');
+                }}
+                className="mt-0.5 w-4 h-4 accent-[#0F172A] flex-shrink-0"
+              />
+              <span>
+                I understand that messages are automatically checked for abuse and safety, including by AI.
+              </span>
+            </label>
+          )}
 
           <motion.button
             type="button"

@@ -47,7 +47,7 @@ export default async function handler(req, res) {
   }
 
   const apiKey = readServerEnv('GEMINI_API_KEY');
-  const GEMINI_MODEL = readServerEnv('GEMINI_MODEL') || 'gemini-2.5-flash';
+  const GEMINI_MODEL = readServerEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
   if (!apiKey) {
     const pick = FALLBACK_QUESTIONS[Math.floor(Math.random() * FALLBACK_QUESTIONS.length)];
     return res.status(200).json(pick);

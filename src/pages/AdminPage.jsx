@@ -11,14 +11,18 @@ import {
   ExternalLink,
   Mail,
 } from 'lucide-react';
-import { db } from '../firebase';
-import { useApp, ADMIN_EMAIL, isAdminEmail } from '../context/AppContext';
+import { auth, db } from '../firebase';
+import { useApp } from '../context/AppContext';
 import AppShell from '../components/AppShell';
 
 export default function AdminPage() {
   const { user, publicProfiles, adminRemoveUser, adminCleanOrphanProfile } = useApp();
-  const isAdmin = Boolean(user.isAdmin || isAdminEmail(user.email));
+  const isAdmin = Boolean(user.isAdmin);
   const [usersMap, setUsersMap] = useState({});
+  const [reportsList, setReportsList] = useState([]);
+  const [expandedReportId, setExpandedReportId] = useState('');
+  const [actionBusy, setActionBusy] = useState('');
+  const [actionStatus, setActionStatus] = useState('');
   const [feedbackList, setFeedbackList] = useState([]);
   const [dbErr, setDbErr] = useState('');
   const [query, setQuery] = useState('');
@@ -39,6 +43,18 @@ export default function AdminPage() {
       }
     );
 
+    const unsubReports = onValue(
+      ref(db, 'reports'),
+      (snap) => {
+        const val = snap.val() || {};
+        const list = Object.entries(val)
+          .map(([id, item]) => ({ id, ...item }))
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        setReportsList(list);
+      },
+      () => {}
+    );
+
     const unsubFeedback = onValue(
       ref(db, 'deletionFeedback'),
       (snap) => {
@@ -53,6 +69,7 @@ export default function AdminPage() {
 
     return () => {
       unsubUsers();
+      unsubReports();
       unsubFeedback();
     };
   }, [isAdmin]);
@@ -64,7 +81,7 @@ export default function AdminPage() {
           <ShieldAlert className="w-8 h-8 text-red-600 mx-auto" aria-hidden="true" />
           <h1 className="font-display text-2xl font-semibold text-[#0F172A]">Admin Access Only</h1>
           <p className="text-sm text-[#475569]">
-            This panel is restricted to {ADMIN_EMAIL}.
+            This panel is restricted to administrators with a verified admin claim.
           </p>
           <Link to="/dashboard" className="inline-block text-sm font-medium text-[#1D4ED8] underline">
             Back to Home
@@ -103,13 +120,37 @@ export default function AdminPage() {
     }
   };
 
+  const handleAdminAction = async (action, targetUid, reportId = '') => {
+    if (!auth?.currentUser) return;
+    setActionBusy(`${action}:${reportId || targetUid}`);
+    setActionStatus('');
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/admin/action', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ action, targetUid, reportId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Action failed.');
+      setActionStatus(`Action "${action}" completed.`);
+    } catch (err) {
+      setActionStatus(err?.message || 'Action failed.');
+    } finally {
+      setActionBusy('');
+    }
+  };
+
   return (
     <AppShell>
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-5">
           <div>
             <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold">
-              Admin Panel · {user.email || ADMIN_EMAIL}
+              Admin Panel · {user.email || 'Admin'}
             </span>
             <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A] mt-1">
               Users &amp; Database Audit
@@ -281,6 +322,122 @@ export default function AdminPage() {
                         </button>
                       )}
                     </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Safety Report Queue */}
+        <section className="card-elevated rounded-xl p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-red-600" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-semibold text-[#0F172A]">
+                Safety Report Queue ({reportsList.length})
+              </h2>
+            </div>
+            {actionStatus && (
+              <span role="status" className="text-xs font-semibold text-[#166534] bg-[#DCFCE7] px-3 py-1 rounded-full">
+                {actionStatus}
+              </span>
+            )}
+          </div>
+
+          {reportsList.length === 0 ? (
+            <p className="text-xs text-[#64748B]">No safety reports submitted.</p>
+          ) : (
+            <div className="space-y-3">
+              {reportsList.map((rep) => {
+                const isExpanded = expandedReportId === rep.id;
+                const evidence = Array.isArray(rep.evidence) ? rep.evidence : [];
+                return (
+                  <div key={rep.id} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-sm text-[#0F172A]">{rep.reason}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              rep.status === 'resolved'
+                                ? 'bg-[#DCFCE7] text-[#166534]'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {rep.status || 'open'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#475569]">
+                          Reported UID: <span className="font-mono">{rep.reportedUid || '—'}</span> · Reporter:{' '}
+                          <span className="font-mono">{rep.reporterUid}</span>
+                        </p>
+                        {rep.details && <p className="text-xs text-[#0F172A]">&ldquo;{rep.details}&rdquo;</p>}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {evidence.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setExpandedReportId(isExpanded ? '' : rep.id)}
+                            className="px-3 py-1.5 rounded-full border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0F172A]"
+                          >
+                            {isExpanded ? 'Hide Evidence' : `View Evidence (${evidence.length})`}
+                          </button>
+                        )}
+                        {rep.reportedUid && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={Boolean(actionBusy)}
+                              onClick={() => handleAdminAction('warn', rep.reportedUid, rep.id)}
+                              className="px-3 py-1.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold"
+                            >
+                              Warn
+                            </button>
+                            <button
+                              type="button"
+                              disabled={Boolean(actionBusy)}
+                              onClick={() => handleAdminAction('pause', rep.reportedUid, rep.id)}
+                              className="px-3 py-1.5 rounded-full bg-orange-100 hover:bg-orange-200 text-orange-900 text-xs font-semibold"
+                            >
+                              Pause
+                            </button>
+                            <button
+                              type="button"
+                              disabled={Boolean(actionBusy)}
+                              onClick={() => handleAdminAction('ban', rep.reportedUid, rep.id)}
+                              className="px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
+                            >
+                              Ban
+                            </button>
+                          </>
+                        )}
+                        {rep.status !== 'resolved' && (
+                          <button
+                            type="button"
+                            disabled={Boolean(actionBusy)}
+                            onClick={() => handleAdminAction('resolve_report', '', rep.id)}
+                            className="px-3 py-1.5 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-xs font-medium text-[#475569]"
+                          >
+                            Resolve
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isExpanded && evidence.length > 0 && (
+                      <div className="rounded-lg bg-white border border-[#E2E8F0] p-3 space-y-1.5 max-h-60 overflow-y-auto">
+                        {evidence.map((m, idx) => (
+                          <div key={m.id || idx} className="text-xs flex items-baseline gap-2">
+                            <span className="font-mono text-[10px] text-[#64748B] flex-shrink-0">
+                              {m.senderUid === rep.reportedUid ? 'REPORTED' : 'REPORTER'} ({m.timestamp || '—'}):
+                            </span>
+                            <span className="text-[#0F172A]">{m.text}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })}

@@ -12,7 +12,7 @@ import { get, onValue, push, ref, remove, set, update } from 'firebase/database'
 import { auth, db, googleProvider } from '../firebase';
 import { INITIAL_USER } from '../data/demoData';
 import { toStoredPhotos } from '../utils/photos';
-import { validateSafeText } from '../utils/safetyGuard';
+import { screen } from '../utils/safetyDetector';
 import {
   showPwaNotification,
   requestNotificationPermission,
@@ -43,14 +43,60 @@ function sanitizeForFirebase(value) {
   return clean;
 }
 
-export const ADMIN_EMAIL = '25tec2cs089@vgu.ac.in';
-
-export function isAdminEmail(email) {
-  return (email || '').trim().toLowerCase() === ADMIN_EMAIL;
-}
-
 export function getPairKey(uidA, uidB) {
   return [uidA, uidB].sort().join('_');
+}
+
+function buildPublicProfilePayload(source, uid) {
+  const hidden = source.hiddenSections || {
+    about: false,
+    vibe: false,
+    situations: false,
+    emotional: false,
+  };
+  const psych = source.psychologyProfile || {};
+  const safePsych = {
+    ...(psych.archetype ? { archetype: psych.archetype } : {}),
+    ...(!hidden.vibe && psych.vibe ? { vibe: psych.vibe } : {}),
+    ...(!hidden.situations && psych.scenarios ? { scenarios: psych.scenarios } : {}),
+    ...(!hidden.situations && psych.dealbreakers ? { dealbreakers: psych.dealbreakers } : {}),
+    ...(!hidden.situations && psych.deepQuestions ? { deepQuestions: psych.deepQuestions } : {}),
+    ...(!hidden.emotional && psych.emotionalProfile ? { emotionalProfile: psych.emotionalProfile } : {}),
+    ...(!hidden.emotional && psych.lifeCompass ? { lifeCompass: psych.lifeCompass } : {}),
+  };
+
+  return sanitizeForFirebase({
+    uid,
+    codename: source.name || 'Member',
+    age: Number(source.age || 18),
+    gender: source.gender || 'Man',
+    interestedIn: source.showInterestedInPublic ? (source.interestedIn || null) : null,
+    ageRange: source.preferences?.ageRange || [18, 35],
+    lookingFor: source.preferences?.lookingFor || '',
+    city: source.hideCityFromPublic ? 'Nearby' : (source.city || ''),
+    pronouns: hidden.about ? '' : (source.pronouns || ''),
+    bio: hidden.about ? '' : (source.bio || ''),
+    education: hidden.about ? '' : (source.education || ''),
+    languages: hidden.about ? '' : (source.languages || ''),
+    describeYourself: hidden.about ? '' : (source.describeYourself || ''),
+    perfectDay: hidden.about ? '' : (source.perfectDay || ''),
+    lookingForNote: hidden.about ? '' : (source.lookingForNote || ''),
+    likesSummary: hidden.about ? '' : (source.likesSummary || ''),
+    looks: hidden.about ? {} : (source.looks || {}),
+    isPaused: Boolean(source.isPaused),
+    hideFromExplore: Boolean(source.hideFromExplore),
+    profileAvatar:
+      source.profileAvatarPublic && source.profileAvatar ? source.profileAvatar : null,
+    selectedAvatar: source.selectedAvatar || '',
+    vibeImages: hidden.vibe ? [] : (source.vibeImages || []),
+    photoIds: (source.photos || []).map((p) => p.photoId).filter(Boolean),
+    psychologyProfile: safePsych,
+    hiddenSections: hidden,
+    lastActive: source.showLastOnline ? 'Just now' : 'Recently',
+    onlyICanSendFirstMessage: Boolean(source.onlyICanSendFirstMessage),
+    requireNoteWithRequest: Boolean(source.requireNoteWithRequest),
+    updatedAt: Date.now(),
+  });
 }
 
 export function AppProvider({ children }) {
@@ -123,6 +169,24 @@ export function AppProvider({ children }) {
           }
         }
 
+        if (savedUser.banned === true) {
+          pendingAuthModeRef.current = null;
+          await signOut(auth).catch(() => {});
+          setUser(INITIAL_USER);
+          setIsAuthenticated(false);
+          setDbError('This Google account has been permanently banned from unblur.');
+          setAuthLoading(false);
+          return;
+        }
+
+        let isAdminClaim = false;
+        try {
+          const tokenResult = await firebaseUser.getIdTokenResult();
+          isAdminClaim = Boolean(tokenResult?.claims?.admin);
+        } catch {
+          isAdminClaim = false;
+        }
+
         pendingAuthModeRef.current = null;
         setUser((prev) => ({
           ...prev,
@@ -131,7 +195,7 @@ export function AppProvider({ children }) {
           name: savedUser.name || prev.name || firebaseUser.displayName || '',
           email: firebaseUser.email || '',
           photoURL: firebaseUser.photoURL || '',
-          isAdmin: Boolean(savedUser.isAdmin || isAdminEmail(firebaseUser.email)),
+          isAdmin: isAdminClaim,
         }));
         setIsAuthenticated(true);
       } else {
@@ -260,41 +324,7 @@ export function AppProvider({ children }) {
     const uid = auth.currentUser.uid;
     const existsInPublic = publicProfiles.some((p) => p.uid === uid);
     if (!existsInPublic && !user.hideFromExplore) {
-      const safePublic = sanitizeForFirebase({
-        uid,
-        codename: user.name || 'Member',
-        age: Number(user.age || 18),
-        gender: user.gender || 'Man',
-        interestedIn: user.interestedIn || 'Everyone',
-        ageRange: user.preferences?.ageRange || [18, 99],
-        lookingFor: user.preferences?.lookingFor || '',
-        city: user.city || '',
-        college: user.college || '',
-        pronouns: user.pronouns || '',
-        bio: user.bio || '',
-        occupation: user.occupation || '',
-        education: user.education || '',
-        languages: user.languages || '',
-        describeYourself: user.describeYourself || '',
-        perfectDay: user.perfectDay || '',
-        lookingForNote: user.lookingForNote || '',
-        isPaused: Boolean(user.isPaused),
-        likesSummary: user.likesSummary || '',
-        looks: user.looks || {},
-        profileAvatar: user.profileAvatarPublic && user.profileAvatar ? user.profileAvatar : null,
-        selectedAvatar: user.selectedAvatar || '',
-        vibeImages: user.vibeImages || [],
-        photoIds: (user.photos || []).map((p) => p.photoId).filter(Boolean),
-        psychologyProfile: user.psychologyProfile || {},
-        hiddenSections: user.hiddenSections || {
-          about: false,
-          vibe: false,
-          situations: false,
-          emotional: false,
-        },
-        lastActive: 'Just now',
-        updatedAt: Date.now(),
-      });
+      const safePublic = buildPublicProfilePayload(user, uid);
       set(ref(db, `publicProfiles/${uid}`), safePublic).catch((err) => {
         console.error('Auto-sync publicProfile failed:', err);
       });
@@ -334,7 +364,7 @@ export function AppProvider({ children }) {
     };
   }, [connectionsMap, user.id]);
 
-  const signInWithGoogle = async (mode = 'login') => {
+  const signInWithGoogle = async (mode = 'login', options = {}) => {
     if (!auth || !googleProvider) {
       throw new Error('Authentication is not initialized.');
     }
@@ -343,6 +373,23 @@ export function AppProvider({ children }) {
       const result = await signInWithPopup(auth, googleProvider);
       const fbUser = result.user;
       if (fbUser) {
+        try {
+          const token = await fbUser.getIdToken();
+          const banRes = await fetch('/api/auth/check-banned', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const banData = await banRes.json().catch(() => ({}));
+          if (banData.banned) {
+            pendingAuthModeRef.current = null;
+            await signOut(auth).catch(() => {});
+            setUser(INITIAL_USER);
+            setIsAuthenticated(false);
+            throw new Error('This Google account has been permanently banned from unblur.');
+          }
+        } catch (banErr) {
+          if (banErr?.message?.includes('permanently banned')) throw banErr;
+        }
         let savedUser = {};
         let exists = false;
         if (db) {
@@ -365,10 +412,29 @@ export function AppProvider({ children }) {
             email: fbUser.email || '',
             name: fbUser.displayName || '',
             onboardingComplete: false,
+            ...(options.aiModerationConsent ? { aiModerationConsentAt: Date.now() } : {}),
             createdAt: Date.now(),
           };
           await set(ref(db, `users/${fbUser.uid}`), starter);
           savedUser = starter;
+        }
+
+        if (savedUser.banned === true) {
+          pendingAuthModeRef.current = null;
+          await signOut(auth).catch(() => {});
+          setUser(INITIAL_USER);
+          setIsAuthenticated(false);
+          setDbError('This Google account has been permanently banned from unblur.');
+          setAuthLoading(false);
+          return;
+        }
+
+        let isAdminClaim = false;
+        try {
+          const tokenResult = await fbUser.getIdTokenResult();
+          isAdminClaim = Boolean(tokenResult?.claims?.admin);
+        } catch {
+          isAdminClaim = false;
         }
 
         pendingAuthModeRef.current = null;
@@ -379,7 +445,7 @@ export function AppProvider({ children }) {
           name: savedUser.name || prev.name || fbUser.displayName || '',
           email: fbUser.email || '',
           photoURL: fbUser.photoURL || '',
-          isAdmin: Boolean(savedUser.isAdmin || isAdminEmail(fbUser.email)),
+          isAdmin: isAdminClaim,
         }));
         setIsAuthenticated(true);
       }
@@ -467,33 +533,23 @@ export function AppProvider({ children }) {
 
   const deleteAccount = async () => {
     const currentUser = auth?.currentUser;
-    const uid = currentUser?.uid || user.id;
+    if (!currentUser) {
+      throw new Error('You must be signed in to delete your account.');
+    }
     deletingAccountRef.current = true;
 
     try {
-      // Clear local user state first so self-heal never re-creates publicProfiles/{uid}
-      setUser(INITIAL_USER);
-      setPublicProfiles((prev) => prev.filter((p) => p.uid !== uid));
-
-      if (db && uid && uid !== 'user-self') {
-        try {
-          await wipeUserDataFromDb(uid);
-        } catch (err) {
-          console.error('Failed to wipe database data on account deletion:', err);
-        }
-      }
-
-      if (currentUser) {
-        try {
-          await deleteUser(currentUser);
-        } catch (err) {
-          if (err?.code === 'auth/requires-recent-login' && googleProvider) {
-            await reauthenticateWithPopup(currentUser, googleProvider);
-            await deleteUser(currentUser);
-          } else {
-            throw err;
-          }
-        }
+      const token = await currentUser.getIdToken(true);
+      const res = await fetch('/api/auth/delete-account', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.deleted || !data.verified) {
+        throw new Error(data.error || 'Account deletion could not be verified. Please retry.');
       }
 
       try {
@@ -502,15 +558,20 @@ export function AppProvider({ children }) {
         // Ignore storage errors
       }
 
+      await signOut(auth).catch(() => {});
+      setUser(INITIAL_USER);
       setPublicProfiles([]);
       setConnectionsMap({});
       setChatMessagesMap({});
       setRevealsMap({});
       setSparkConsentMap({});
       setBlockedIds([]);
+      setLikedIds({});
       setIsAuthenticated(false);
-    } finally {
+      return data;
+    } catch (err) {
       deletingAccountRef.current = false;
+      throw err;
     }
   };
 
@@ -555,40 +616,16 @@ export function AppProvider({ children }) {
           updates.describeYourself !== undefined ||
           updates.perfectDay !== undefined ||
           updates.lookingForNote !== undefined ||
-          updates.isPaused !== undefined
+          updates.isPaused !== undefined ||
+          updates.onlyICanSendFirstMessage !== undefined ||
+          updates.requireNoteWithRequest !== undefined ||
+          updates.showInterestedInPublic !== undefined ||
+          updates.hideCityFromPublic !== undefined ||
+          updates.psychologyProfile !== undefined
         ) {
-          const publicPatch = {};
-          if (updates.hiddenSections) publicPatch.hiddenSections = updates.hiddenSections;
-          if (updates.bio !== undefined) publicPatch.bio = updates.bio;
-          if (updates.likesSummary !== undefined) publicPatch.likesSummary = updates.likesSummary;
-          if (updates.city !== undefined) publicPatch.city = updates.city;
-          if (updates.pronouns !== undefined) publicPatch.pronouns = updates.pronouns;
-          if (updates.hideFromExplore !== undefined) publicPatch.hideFromExplore = updates.hideFromExplore;
-          if (updates.selectedAvatar !== undefined) publicPatch.selectedAvatar = updates.selectedAvatar;
-          if (updates.vibeImages !== undefined) publicPatch.vibeImages = updates.vibeImages;
-          if (updates.photos !== undefined) publicPatch.photoIds = toStoredPhotos(updates.photos).map((p) => p.photoId);
-          // Match-relevant fields must stay in sync, or the other person
-          // filters against stale values and you never see each other.
-          if (updates.gender !== undefined) publicPatch.gender = updates.gender;
-          if (updates.interestedIn !== undefined) publicPatch.interestedIn = updates.interestedIn;
-          if (updates.age !== undefined) publicPatch.age = Number(updates.age) || updates.age;
-          if (updates.name !== undefined) publicPatch.codename = updates.name;
-          if (updates.preferences?.ageRange !== undefined) publicPatch.ageRange = updates.preferences.ageRange;
-          if (updates.preferences?.lookingFor !== undefined) publicPatch.lookingFor = updates.preferences.lookingFor;
-          if (updates.looks !== undefined) publicPatch.looks = updates.looks;
-          if (updates.occupation !== undefined) publicPatch.occupation = updates.occupation;
-          if (updates.education !== undefined) publicPatch.education = updates.education;
-          if (updates.languages !== undefined) publicPatch.languages = updates.languages;
-          if (updates.describeYourself !== undefined) publicPatch.describeYourself = updates.describeYourself;
-          if (updates.perfectDay !== undefined) publicPatch.perfectDay = updates.perfectDay;
-          if (updates.lookingForNote !== undefined) publicPatch.lookingForNote = updates.lookingForNote;
-          if (updates.isPaused !== undefined) publicPatch.isPaused = Boolean(updates.isPaused);
-          if (updates.profileAvatar !== undefined || updates.profileAvatarPublic !== undefined) {
-            const nextAvatar = updates.profileAvatar !== undefined ? updates.profileAvatar : user.profileAvatar;
-            const nextPublic = updates.profileAvatarPublic !== undefined ? updates.profileAvatarPublic : user.profileAvatarPublic;
-            publicPatch.profileAvatar = nextPublic && nextAvatar ? nextAvatar : null;
-          }
-          await update(ref(db, `publicProfiles/${auth.currentUser.uid}`), sanitizeForFirebase(publicPatch));
+          const mergedForPublic = { ...user, ...updates };
+          const safePublic = buildPublicProfilePayload(mergedForPublic, auth.currentUser.uid);
+          await set(ref(db, `publicProfiles/${auth.currentUser.uid}`), safePublic);
         }
         return true;
       } catch (err) {
@@ -629,45 +666,7 @@ export function AppProvider({ children }) {
       try {
         await set(ref(db, `users/${uid}`), fullPrivate);
 
-        const safePublic = sanitizeForFirebase({
-          uid,
-          codename: finalData.name || user.name || 'Member',
-          age: Number(finalData.age || user.age || 18),
-          gender: finalData.gender || user.gender || 'Man',
-          interestedIn: finalData.interestedIn || user.interestedIn || 'Everyone',
-          ageRange: finalData.preferences?.ageRange || user.preferences?.ageRange || [18, 99],
-          lookingFor: finalData.preferences?.lookingFor || user.preferences?.lookingFor || '',
-          city: finalData.city || user.city || '',
-          college: finalData.college || user.college || '',
-          pronouns: finalData.pronouns || user.pronouns || '',
-          bio: finalData.bio || user.bio || '',
-          occupation: finalData.occupation || user.occupation || '',
-          education: finalData.education || user.education || '',
-          languages: finalData.languages || user.languages || '',
-          describeYourself: finalData.describeYourself || user.describeYourself || '',
-          perfectDay: finalData.perfectDay || user.perfectDay || '',
-          lookingForNote: finalData.lookingForNote || user.lookingForNote || '',
-          isPaused: Boolean(finalData.isPaused ?? user.isPaused),
-          likesSummary: finalData.likesSummary || user.likesSummary || '',
-          looks: finalData.looks || user.looks || {},
-          profileAvatar:
-            (finalData.profileAvatarPublic ?? user.profileAvatarPublic) &&
-            (finalData.profileAvatar ?? user.profileAvatar)
-              ? finalData.profileAvatar ?? user.profileAvatar
-              : null,
-          selectedAvatar: finalData.selectedAvatar ?? user.selectedAvatar ?? '',
-          vibeImages: finalData.vibeImages || user.vibeImages || [],
-          photoIds: (finalData.photos || user.photos || []).map((p) => p.photoId).filter(Boolean),
-          psychologyProfile: finalData.psychologyProfile || user.psychologyProfile || {},
-          hiddenSections: user.hiddenSections || {
-            about: false,
-            vibe: false,
-            situations: false,
-            emotional: false,
-          },
-          lastActive: 'Just now',
-          updatedAt: Date.now(),
-        });
+        const safePublic = buildPublicProfilePayload(fullPrivate, uid);
         await set(ref(db, `publicProfiles/${uid}`), safePublic);
         setPublicProfiles((prev) => {
           const rest = prev.filter((p) => p.uid !== uid);
@@ -694,9 +693,21 @@ export function AppProvider({ children }) {
     });
   }, [publicProfiles, user.id, blockedIds]);
 
-  const sendConnectionRequest = async (targetProfile) => {
+  const sendConnectionRequest = async (targetProfile, note = '') => {
     if (!db || !user.id) return null;
     const targetUid = targetProfile.uid || targetProfile.id;
+    const limit = Number(user.dailyRequestLimit || 10);
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const sentLast24h = Object.values(connectionsMap).filter(
+      (c) => c.fromUid === user.id && Number(c.createdAt || 0) >= dayAgo
+    ).length;
+    if (sentLast24h >= limit) {
+      throw new Error(`Daily request limit reached (${limit}/day). Try again tomorrow.`);
+    }
+    const cleanNote = String(note || '').trim().slice(0, 240);
+    if (targetProfile.requireNoteWithRequest && !cleanNote) {
+      throw new Error('This person requires a short note with connection requests.');
+    }
     const pairKey = getPairKey(user.id, targetUid);
     await set(ref(db, `connections/${pairKey}`), {
       pairKey,
@@ -704,6 +715,7 @@ export function AppProvider({ children }) {
       fromUid: user.id,
       toUid: targetUid,
       users: { [user.id]: true, [targetUid]: true },
+      ...(cleanNote ? { note: cleanNote } : {}),
       createdAt: Date.now(),
     });
     await set(ref(db, `userConnections/${user.id}/${pairKey}`), true).catch(() => {});
@@ -757,40 +769,33 @@ export function AppProvider({ children }) {
     }
   };
 
-  const sendMessage = async (pairKey, text) => {
+  const sendMessage = async (pairKey, text, { confirmWarn = false } = {}) => {
     const trimmed = text.trim();
-    if (!trimmed || !db || !user.id) return;
-    const check = validateSafeText(trimmed, {
-      checkAbuse: user.detectAbuseAndFoulPlay !== false,
-    });
-    if (!check.ok) {
-      throw new Error(check.error);
+    if (!trimmed || !user.id || !auth?.currentUser) return null;
+    const local = screen(trimmed);
+    if (local.action === 'block') {
+      throw new Error('This message violates our safety rules and cannot be sent.');
     }
-    const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    await push(ref(db, `chats/${pairKey}/messages`), {
-      senderUid: user.id,
-      sender: 'self',
-      text: trimmed,
-      timestamp,
-      createdAt: Date.now(),
-    });
-  };
 
-  const addSparkMessage = async (pairKey, text) => {
-    if (!db) return;
-    const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    await push(ref(db, `chats/${pairKey}/messages`), {
-      senderUid: 'spark',
-      sender: 'spark',
-      text,
-      timestamp,
-      createdAt: Date.now(),
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch('/api/chat/send', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ pairKey, text: trimmed, confirmWarn }),
     });
-  };
-
-  const setRevealConsent = async (pairKey, value) => {
-    if (!db || !user.id) return;
-    await update(ref(db, `reveals/${pairKey}`), { [user.id]: Boolean(value) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.reason || data.error || 'Message could not be sent.');
+      err.code = data.result || 'error';
+      err.helpline = data.helpline || '';
+      err.accountPaused = Boolean(data.accountPaused);
+      err.chatPausedUntil = data.chatPausedUntil || 0;
+      throw err;
+    }
+    return data;
   };
 
   const requestImageAccess = async (pairKey) => {
@@ -840,6 +845,30 @@ export function AppProvider({ children }) {
   };
 
   const submitReport = async (report) => {
+    const pairKey = report.pairKey || report.chatId || '';
+    if (auth?.currentUser) {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/safety/report', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          pairKey,
+          reportedUid: report.reportedUid || '',
+          reason: report.reason,
+          details: report.details || '',
+          includeEvidence: report.includeEvidence !== false,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not submit report.');
+      }
+      setReports((prev) => [{ id: data.reportId, reporterUid: user.id, createdAt: Date.now(), ...report }, ...prev]);
+      return data;
+    }
     const entry = {
       id: `rep-${Date.now()}`,
       reporterUid: user.id,
@@ -850,6 +879,7 @@ export function AppProvider({ children }) {
     if (db) {
       await push(ref(db, 'reports'), entry);
     }
+    return entry;
   };
 
   // Build normalized chats array from accepted connections
@@ -865,8 +895,13 @@ export function AppProvider({ children }) {
           sender: m.senderUid === 'spark' ? 'spark' : m.senderUid === user.id ? 'self' : 'match',
         }));
         const rev = revealsMap[pairKey] || {};
-        const userConsented = Boolean(rev[user.id]);
-        const matchConsented = Boolean(rev[otherUid]);
+        const otherGrantToMe = rev.grants?.[otherUid] || null;
+        const myGrantToOther = rev.grants?.[user.id] || null;
+        const otherGrantActive = Boolean(
+          otherGrantToMe &&
+            otherGrantToMe.granteeUid === user.id &&
+            Number(otherGrantToMe.expiresAt) > Date.now()
+        );
         const sparkC = sparkConsentMap[pairKey] || {};
         return {
           id: pairKey,
@@ -880,14 +915,12 @@ export function AppProvider({ children }) {
           sharedInterests: [],
           compatibilityNote: 'Private blind conversation',
           messages: msgs,
-          userConsentedReveal: userConsented,
-          matchConsentedReveal: matchConsented,
-          isRevealed: userConsented && matchConsented,
+          isRevealed: otherGrantActive,
           imageAccess: {
             iRequested: Boolean(rev.requests?.[user.id]),
             otherRequested: Boolean(rev.requests?.[otherUid]),
-            myGrantToOther: rev.grants?.[user.id] || null,
-            otherGrantToMe: rev.grants?.[otherUid] || null,
+            myGrantToOther,
+            otherGrantToMe,
           },
           userConsentedSpark: Boolean(sparkC[user.id]),
           bothSparkEnabled: Boolean(sparkC[user.id] && sparkC[otherUid]),
@@ -908,6 +941,7 @@ export function AppProvider({ children }) {
           codename: fromProfile.codename || 'Member',
           age: fromProfile.age || '',
           city: fromProfile.city || '',
+          note: conn.note || '',
         };
       })
       .filter((r) => !blockedIds.includes(r.fromUid));
@@ -1073,8 +1107,6 @@ export function AppProvider({ children }) {
         unmatchConnection,
         chats,
         sendMessage,
-        addSparkMessage,
-        setRevealConsent,
         requestImageAccess,
         grantImageAccess,
         revokeImageAccess,

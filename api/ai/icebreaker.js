@@ -51,7 +51,7 @@ export default async function handler(req, res) {
   } = req.body || {};
 
   const apiKey = readServerEnv('GEMINI_API_KEY');
-  const GEMINI_MODEL = readServerEnv('GEMINI_MODEL') || 'gemini-2.5-flash';
+  const GEMINI_MODEL = readServerEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
   if (!apiKey) {
     return res.status(200).json({
       suggestions: buildGroundedFallback({ sharedHighlights, situation, topic }),
@@ -119,8 +119,8 @@ Return ONLY a valid JSON array of 3 strings: ["...", "...", "..."]`;
   };
 
   let suggestions = await callModel(GEMINI_MODEL);
-  if (!suggestions && GEMINI_MODEL !== 'gemini-2.5-flash') {
-    suggestions = await callModel('gemini-2.5-flash');
+  if (!suggestions && GEMINI_MODEL !== 'gemini-3.5-flash-lite') {
+    suggestions = await callModel('gemini-3.5-flash-lite');
   }
 
   if (suggestions && suggestions.length > 0) {

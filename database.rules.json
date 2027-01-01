@@ -1,24 +1,24 @@
 {
   "rules": {
     "users": {
-      ".read": "auth != null && auth.token.email === '25tec2cs089@vgu.ac.in'",
+      ".read": "auth != null && auth.token.admin === true",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
-        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
-        ".validate": "(!newData.hasChild('age') || newData.child('age').val() === '' || (newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35)) && (!data.exists() || data.child('onboardingComplete').val() !== true || auth.token.email === '25tec2cs089@vgu.ac.in' || (newData.child('name').val() === data.child('name').val() && newData.child('age').val() === data.child('age').val() && newData.child('gender').val() === data.child('gender').val() && newData.child('city').val() === data.child('city').val() && newData.child('looks').child('height').val() === data.child('looks').child('height').val() && newData.child('looks').child('build').val() === data.child('looks').child('build').val() && newData.child('looks').child('style').val() === data.child('looks').child('style').val()))"
+        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        ".validate": "(!newData.hasChild('age') || newData.child('age').val() === '' || (newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35)) && (auth.token.admin === true || ((!newData.hasChild('isAdmin') || newData.child('isAdmin').val() === false) && (!newData.hasChild('banned') || newData.child('banned').val() === data.child('banned').val()) && (!newData.hasChild('accountPaused') || newData.child('accountPaused').val() === data.child('accountPaused').val()) && (!newData.hasChild('warnings') || newData.child('warnings').val() === data.child('warnings').val()))) && (!data.exists() || data.child('onboardingComplete').val() !== true || auth.token.admin === true || (newData.child('name').val() === data.child('name').val() && newData.child('age').val() === data.child('age').val() && newData.child('gender').val() === data.child('gender').val() && newData.child('city').val() === data.child('city').val() && newData.child('looks').child('height').val() === data.child('looks').child('height').val() && newData.child('looks').child('build').val() === data.child('looks').child('build').val() && newData.child('looks').child('style').val() === data.child('looks').child('style').val()))"
       }
     },
     "publicProfiles": {
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
-        ".validate": "newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35 && (!data.exists() || auth.token.email === '25tec2cs089@vgu.ac.in' || (newData.child('codename').val() === data.child('codename').val() && newData.child('age').val() === data.child('age').val() && newData.child('gender').val() === data.child('gender').val() && newData.child('city').val() === data.child('city').val()))"
+        ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        ".validate": "newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35 && (!data.exists() || auth.token.admin === true || (newData.child('codename').val() === data.child('codename').val() && newData.child('age').val() === data.child('age').val() && newData.child('gender').val() === data.child('gender').val() && newData.child('city').val() === data.child('city').val()))"
       }
     },
     "blurredPhotos": {
       "$uid": {
         ".read": "auth != null",
-        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')"
+        ".write": "auth != null && (auth.uid === $uid || auth.token.admin === true)"
       }
     },
     "userVerification": {
@@ -29,20 +29,22 @@
     },
     "blocks": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
-        ".write": "auth != null && (auth.uid === $uid || root.child('blocks').child(auth.uid).child($uid).exists() || auth.token.email === '25tec2cs089@vgu.ac.in')"
+        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        ".write": "auth != null && (auth.uid === $uid || root.child('blocks').child(auth.uid).child($uid).exists() || auth.token.admin === true)"
       }
     },
     "connections": {
       "$pairKey": {
-        ".read": "auth != null && ($pairKey.contains(auth.uid) || auth.token.email === '25tec2cs089@vgu.ac.in')",
-        ".write": "auth != null && ($pairKey.contains(auth.uid) || auth.token.email === '25tec2cs089@vgu.ac.in')"
+        ".read": "auth != null && ($pairKey.contains(auth.uid) || auth.token.admin === true)",
+        ".write": "auth != null && $pairKey.contains(auth.uid) && newData.exists() && newData.child('pairKey').val() === $pairKey && $pairKey.contains(newData.child('fromUid').val()) && $pairKey.contains(newData.child('toUid').val()) && newData.child('fromUid').val() !== newData.child('toUid').val() && ((newData.child('status').val() === 'pending' && newData.child('fromUid').val() === auth.uid && (!data.exists() || data.child('status').val() === 'unmatched')) || (data.exists() && data.child('status').val() === 'pending' && newData.child('status').val() === 'accepted' && data.child('toUid').val() === auth.uid && newData.child('fromUid').val() === data.child('fromUid').val() && newData.child('toUid').val() === data.child('toUid').val()) || (data.exists() && newData.child('status').val() === 'unmatched' && (data.child('fromUid').val() === auth.uid || data.child('toUid').val() === auth.uid) && newData.child('fromUid').val() === data.child('fromUid').val() && newData.child('toUid').val() === data.child('toUid').val()))"
       }
     },
     "userConnections": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
-        ".write": "auth != null"
+        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        "$pairKey": {
+          ".write": "auth != null && $pairKey.contains(auth.uid) && $pairKey.contains($uid) && (auth.uid === $uid || (!data.exists() && newData.val() === true && root.child('connections').child($pairKey).child('fromUid').val() === auth.uid && root.child('connections').child($pairKey).child('toUid').val() === $uid))"
+        }
       }
     },
     "userLikes": {
@@ -54,38 +56,58 @@
     "chats": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted'",
-        ".write": "auth != null && ($pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted' || auth.token.email === '25tec2cs089@vgu.ac.in')"
+        ".write": false
       }
     },
     "reveals": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid)",
-        ".write": "auth != null && ($pairKey.contains(auth.uid) || auth.token.email === '25tec2cs089@vgu.ac.in')"
+        "requests": {
+          "$uid": {
+            ".write": "auth != null && $pairKey.contains(auth.uid) && ((auth.uid === $uid && newData.isNumber()) || (!newData.exists() && $pairKey.contains($uid)))"
+          }
+        },
+        "grants": {
+          "$uid": {
+            ".write": "auth != null && $pairKey.contains(auth.uid) && auth.uid === $uid && (!newData.exists() || (newData.hasChildren(['granteeUid', 'expiresAt', 'grantedAt']) && $pairKey.contains(newData.child('granteeUid').val()) && newData.child('granteeUid').val() !== $uid && newData.child('expiresAt').isNumber() && newData.child('grantedAt').isNumber()))"
+          }
+        },
+        "$other": {
+          ".write": false
+        }
       }
     },
     "sparkConsent": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid)",
-        ".write": "auth != null && ($pairKey.contains(auth.uid) || auth.token.email === '25tec2cs089@vgu.ac.in')"
+        "$uid": {
+          ".write": "auth != null && $pairKey.contains(auth.uid) && auth.uid === $uid && newData.isBoolean()"
+        }
       }
     },
     "reports": {
-      ".read": "auth != null && auth.token.email === '25tec2cs089@vgu.ac.in'",
+      ".read": "auth != null && auth.token.admin === true",
       "$reportId": {
-        ".write": "auth != null"
+        ".write": "auth != null && !data.exists() && newData.exists() && newData.child('reporterUid').val() === auth.uid && newData.hasChildren(['reporterUid', 'reason', 'createdAt'])"
       }
     },
     "deletionFeedback": {
-      ".read": "auth != null && auth.token.email === '25tec2cs089@vgu.ac.in'",
+      ".read": "auth != null && auth.token.admin === true",
       "$feedbackId": {
-        ".write": "auth != null"
+        ".write": "auth != null && !data.exists() && newData.exists() && newData.hasChildren(['reason', 'safetyRating', 'createdAt'])"
       }
     },
     "waitingRoomChat": {
-      "messages": {
-        ".read": "auth != null",
-        ".write": "auth != null"
-      }
+      ".read": false,
+      ".write": false
+    },
+    "appeals": {
+      ".read": "auth != null && auth.token.admin === true",
+      ".write": false
+    },
+    "bannedEmails": {
+      ".read": "auth != null && auth.token.admin === true",
+      ".write": false
     }
   }
 }

@@ -60,6 +60,11 @@ export default function LikedPage() {
                       {req.codename}{req.age ? `, ${req.age}` : ''}
                     </h3>
                     <p className="text-xs text-[#64748B]">{req.city || 'Nearby'}</p>
+                    {req.note && (
+                      <p className="text-xs text-[#0F172A] bg-white border border-rose-200 rounded-lg px-3 py-2 mt-2">
+                        &ldquo;{req.note}&rdquo;
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">

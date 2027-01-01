@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Lock, ShieldAlert, Send, Unlock, Sparkles, UserMinus, Clock, Eye, X, RefreshCw } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Lock, ShieldAlert, Send, Unlock, Sparkles, UserMinus, Clock, Eye, X, RefreshCw, Ban } from 'lucide-react';
 import { get, ref } from 'firebase/database';
-import { db } from '../firebase';
+import { auth, db } from '../firebase';
 import { useApp } from '../context/AppContext';
 import { getSparkSuggestions } from '../services/geminiService';
-import { validateSafeText } from '../utils/safetyGuard';
+import { screen } from '../utils/safetyDetector';
 import {
   detectChatSituation,
   extractVisibleProfileChunks,
@@ -21,6 +21,7 @@ const SPARK_TOPIC_OPTIONS = [
 
 export default function BlindChatPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const {
     user,
@@ -28,12 +29,24 @@ export default function BlindChatPage() {
     sendMessage,
     setSparkConsent,
     unmatchConnection,
+    blockUser,
+    submitReport,
     requestImageAccess,
     grantImageAccess,
     revokeImageAccess,
   } = useApp();
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => searchParams.get('draft') || '');
   const [sendError, setSendError] = useState('');
+  const [helplineBanner, setHelplineBanner] = useState('');
+  const [sending, setSending] = useState(false);
+  const [pendingWarn, setPendingWarn] = useState(null);
+  const [revealedWarnedIds, setRevealedWarnedIds] = useState({});
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportReason, setReportReason] = useState('Harassment or disrespectful language');
+  const [reportDetails, setReportDetails] = useState('');
+  const [includeEvidence, setIncludeEvidence] = useState(true);
+  const [alsoBlockOnReport, setAlsoBlockOnReport] = useState(true);
+  const [submittingReport, setSubmittingReport] = useState(false);
   const [showTopicPicker, setShowTopicPicker] = useState(false);
   const [sparkChips, setSparkChips] = useState([]);
   const [sparkLoading, setSparkLoading] = useState(false);
@@ -124,24 +137,67 @@ export default function BlindChatPage() {
     );
   }
 
+  const LOCAL_BLOCK_MESSAGES = {
+    number: 'Sharing phone numbers is not permitted for your safety.',
+    link: 'Sharing external links or email addresses is not permitted.',
+    threat: 'Threatening language is not allowed.',
+    blackmail: 'Blackmail or sharing private media threats are not allowed.',
+    sexual: 'Explicit sexual content or requests are not allowed.',
+    money: 'Asking for money, UPI, or OTPs is not allowed.',
+    abuse: 'Abusive language is not allowed. Please keep conversations respectful.',
+  };
+
   const handleSend = async (e) => {
     e.preventDefault();
     setSendError('');
-    if (!draft.trim()) return;
-    const check = validateSafeText(draft, {
-      checkAbuse: user.detectAbuseAndFoulPlay !== false,
-    });
-    if (!check.ok) {
-      setSendError(check.error);
+    setPendingWarn(null);
+    if (!draft.trim() || sending) return;
+    const local = screen(draft);
+    if (local.category === 'selfharm') {
+      setHelplineBanner('14416');
+    }
+    if (local.action === 'block') {
+      setSendError(LOCAL_BLOCK_MESSAGES[local.category] || 'This message cannot be sent.');
       return;
     }
     const text = draft;
-    setDraft('');
+    setSending(true);
     try {
-      await sendMessage(chat.pairKey, text);
+      const res = await sendMessage(chat.pairKey, text);
+      if (res?.helpline) {
+        setHelplineBanner(res.helpline);
+      }
+      if (res?.result === 'warn') {
+        setPendingWarn({
+          text,
+          gentlerRewrite: res.gentlerRewrite || '',
+          prompt: res.prompt || 'This might make them uncomfortable. Want to say it differently?',
+        });
+      } else {
+        setDraft('');
+      }
     } catch (err) {
-      setDraft(text);
+      if (err?.helpline) {
+        setHelplineBanner(err.helpline);
+      }
       setSendError(err?.message || 'Message blocked by safety rules.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleConfirmSendAnyway = async () => {
+    if (!pendingWarn || sending) return;
+    setSending(true);
+    setSendError('');
+    try {
+      await sendMessage(chat.pairKey, pendingWarn.text, { confirmWarn: true });
+      setPendingWarn(null);
+      setDraft('');
+    } catch (err) {
+      setSendError(err?.message || 'Message could not be sent.');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -184,9 +240,38 @@ export default function BlindChatPage() {
     setSparkLoading(false);
   };
 
-  const handleUnmatch = async () => {
+  const handleEndChat = async () => {
     await unmatchConnection(chat.pairKey);
     navigate('/dms');
+  };
+
+  const handleOneTapBlock = async () => {
+    await blockUser(chat.otherUid);
+    navigate('/dms');
+  };
+
+  const handleSubmitChatReport = async (e) => {
+    e.preventDefault();
+    if (submittingReport) return;
+    setSubmittingReport(true);
+    try {
+      await submitReport({
+        pairKey: chat.pairKey,
+        reportedUid: chat.otherUid,
+        reason: reportReason,
+        details: reportDetails,
+        includeEvidence,
+      });
+      if (alsoBlockOnReport) {
+        await blockUser(chat.otherUid);
+        navigate('/dms');
+        return;
+      }
+      setShowReportModal(false);
+      setReportDetails('');
+    } finally {
+      setSubmittingReport(false);
+    }
   };
 
   return (
@@ -248,22 +333,116 @@ export default function BlindChatPage() {
 
           <button
             type="button"
-            onClick={handleUnmatch}
-            aria-label="Unmatch"
-            className="p-2.5 rounded-full border border-[#E2E8F0] text-[#475569] hover:text-red-600 hover:bg-red-50 min-w-[40px] min-h-[40px] flex items-center justify-center"
+            onClick={handleOneTapBlock}
+            title="Block user"
+            aria-label="Block user"
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-full border border-[#E2E8F0] text-[#475569] hover:text-red-600 hover:bg-red-50 text-xs font-medium min-h-[40px]"
           >
-            <UserMinus className="w-4 h-4" aria-hidden="true" />
+            <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">Block</span>
           </button>
 
-          <Link
-            to="/safety"
-            aria-label="Report or block in Safety Centre"
-            className="p-2.5 rounded-full border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] min-w-[40px] min-h-[40px] flex items-center justify-center"
+          <button
+            type="button"
+            onClick={() => setShowReportModal(true)}
+            title="Report user"
+            aria-label="Report user"
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-full border border-[#E2E8F0] text-[#475569] hover:text-amber-700 hover:bg-amber-50 text-xs font-medium min-h-[40px]"
           >
-            <ShieldAlert className="w-4 h-4" aria-hidden="true" />
-          </Link>
+            <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">Report</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleEndChat}
+            title="End chat"
+            aria-label="End chat"
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-full border border-[#E2E8F0] text-[#475569] hover:text-red-600 hover:bg-red-50 text-xs font-medium min-h-[40px]"
+          >
+            <UserMinus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden md:inline">End chat</span>
+          </button>
         </div>
       </header>
+
+      {showReportModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onSubmit={handleSubmitChatReport} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-semibold text-[#0F172A]">Report {chat.codename}</h2>
+              <button
+                type="button"
+                onClick={() => setShowReportModal(false)}
+                aria-label="Close report modal"
+                className="p-1.5 rounded-full hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="chat-rep-reason" className="block text-xs font-semibold text-[#475569]">Reason</label>
+              <select
+                id="chat-rep-reason"
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm"
+              >
+                <option>Harassment or disrespectful language</option>
+                <option>Pressuring for photos, number, or meeting</option>
+                <option>Spam, money request, or scam</option>
+                <option>Threats or unsafe behavior</option>
+                <option>Suspected fake profile</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="chat-rep-details" className="block text-xs font-semibold text-[#475569]">Details (optional)</label>
+              <textarea
+                id="chat-rep-details"
+                rows={3}
+                value={reportDetails}
+                onChange={(e) => setReportDetails(e.target.value)}
+                placeholder="Tell our safety team what happened..."
+                className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm"
+              />
+            </div>
+            <label className="flex items-start gap-2.5 text-xs text-[#475569] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeEvidence}
+                onChange={(e) => setIncludeEvidence(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[#0F172A]"
+              />
+              <span>Save the last 20 messages as safety evidence (kept even if they delete their account).</span>
+            </label>
+            <label className="flex items-center gap-2.5 text-xs text-[#475569] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={alsoBlockOnReport}
+                onChange={(e) => setAlsoBlockOnReport(e.target.checked)}
+                className="w-4 h-4 accent-[#0F172A]"
+              />
+              <span>Also block {chat.codename} and end this chat</span>
+            </label>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowReportModal(false)}
+                className="px-4 py-2 rounded-full border border-[#E2E8F0] text-xs font-medium text-[#475569]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submittingReport}
+                className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold disabled:opacity-60"
+              >
+                {submittingReport ? 'Submitting...' : 'Submit Report'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Timed Private Image Access Bar (only visible between these 2 users) */}
       {(() => {
@@ -282,7 +461,29 @@ export default function BlindChatPage() {
 
         const handleOpenGrantedImage = async () => {
           if (!otherGrantActive) return;
-          let url = chat.otherProfile?.profileAvatar || chat.otherProfile?.selectedAvatar || '';
+          let url = '';
+          if (chat.photoIds?.length && auth?.currentUser) {
+            try {
+              const token = await auth.currentUser.getIdToken();
+              const res = await fetch('/api/photos/reveal', {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({ targetUid: chat.otherUid, photoIds: chat.photoIds }),
+              });
+              if (res.ok) {
+                const data = await res.json();
+                url = data?.signedUrls?.[0] || '';
+              }
+            } catch {
+              // Fall back below if needed
+            }
+          }
+          if (!url) {
+            url = chat.otherProfile?.profileAvatar || chat.otherProfile?.selectedAvatar || '';
+          }
           if (!url && db) {
             const snap = await get(ref(db, `blurredPhotos/${chat.otherUid}`)).catch(() => null);
             if (snap?.exists()) {
@@ -432,6 +633,7 @@ export default function BlindChatPage() {
           {chat.messages.map((msg) => {
             const isSelf = msg.sender === 'self';
             const isSparkMsg = msg.sender === 'spark';
+            const isCoveredWarned = !isSelf && Boolean(msg.warned) && !revealedWarnedIds[msg.id];
             return (
               <div key={msg.id} className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
                 {isSparkMsg && (
@@ -440,17 +642,40 @@ export default function BlindChatPage() {
                     AI Message · Conversation Helper
                   </span>
                 )}
-                <div
-                  className={`max-w-[82%] sm:max-w-[68%] rounded-xl px-4 py-3 text-sm leading-relaxed ${
-                    isSelf
-                      ? 'bg-[#0F172A] text-white rounded-br-sm'
-                      : isSparkMsg
-                        ? 'bg-[#EFF6FF] text-[#0F172A] border border-[#BFDBFE] rounded-bl-sm'
-                        : 'bg-white text-[#0F172A] border border-[#E2E8F0] rounded-bl-sm shadow-xs'
-                  }`}
-                >
-                  {msg.text}
-                </div>
+                {isCoveredWarned ? (
+                  <div className="max-w-[82%] sm:max-w-[68%] rounded-xl px-4 py-3 bg-amber-50 border border-amber-200 text-amber-950 space-y-2 rounded-bl-sm">
+                    <p className="text-xs font-medium">
+                      This message was flagged as potentially uncomfortable.
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRevealedWarnedIds((prev) => ({ ...prev, [msg.id]: true }))}
+                        className="px-3 py-1 rounded-full bg-white border border-amber-300 text-xs font-semibold text-[#0F172A] hover:bg-amber-100"
+                      >
+                        Tap to view
+                      </button>
+                      <Link
+                        to="/safety"
+                        className="px-3 py-1 rounded-full bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
+                      >
+                        Report
+                      </Link>
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className={`max-w-[82%] sm:max-w-[68%] rounded-xl px-4 py-3 text-sm leading-relaxed ${
+                      isSelf
+                        ? 'bg-[#0F172A] text-white rounded-br-sm'
+                        : isSparkMsg
+                          ? 'bg-[#EFF6FF] text-[#0F172A] border border-[#BFDBFE] rounded-bl-sm'
+                          : 'bg-white text-[#0F172A] border border-[#E2E8F0] rounded-bl-sm shadow-xs'
+                    }`}
+                  >
+                    {msg.text}
+                  </div>
+                )}
                 <span className="text-[11px] text-[#64748B] mt-1 px-1">{msg.timestamp}</span>
               </div>
             );
@@ -518,6 +743,56 @@ export default function BlindChatPage() {
       )}
 
       <form onSubmit={handleSend} className="p-3 sm:p-4 border-t border-[#E2E8F0] bg-white flex-shrink-0">
+        {helplineBanner === '14416' && (
+          <div role="status" className="max-w-4xl mx-auto mb-2.5 rounded-xl bg-sky-50 border border-sky-200 p-3.5 text-xs text-sky-950 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              If you are going through a hard time, free confidential support is available 24/7 at{' '}
+              <strong>Tele-MANAS: 14416</strong>.
+            </span>
+            <a href="tel:14416" className="px-3 py-1 rounded-full bg-sky-700 text-white font-semibold">
+              Call 14416
+            </a>
+          </div>
+        )}
+        {pendingWarn && (
+          <div role="status" className="max-w-4xl mx-auto mb-2.5 rounded-xl bg-amber-50 border border-amber-200 p-3.5 space-y-2.5">
+            <p className="text-xs font-semibold text-amber-950">{pendingWarn.prompt}</p>
+            {pendingWarn.gentlerRewrite && (
+              <p className="text-xs text-[#0F172A] bg-white border border-amber-200 rounded-lg px-3 py-2">
+                Suggested rewrite: &ldquo;{pendingWarn.gentlerRewrite}&rdquo;
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {pendingWarn.gentlerRewrite && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft(pendingWarn.gentlerRewrite);
+                    setPendingWarn(null);
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#1E293B]"
+                >
+                  Use rewrite
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPendingWarn(null)}
+                className="px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                disabled={sending}
+                onClick={handleConfirmSendAnyway}
+                className="px-3 py-1.5 rounded-full border border-amber-300 text-xs font-medium text-amber-900 hover:bg-amber-100"
+              >
+                Send anyway
+              </button>
+            </div>
+          </div>
+        )}
         {sendError && (
           <div role="alert" className="max-w-4xl mx-auto mb-2.5 rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs text-red-700 flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 flex-shrink-0" aria-hidden="true" />

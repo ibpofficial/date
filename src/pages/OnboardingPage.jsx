@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ShieldCheck, Upload, Camera, CheckCircle2, Sparkles } from 'lucide-react';
-import { useApp, isAdminEmail } from '../context/AppContext';
+import { useApp } from '../context/AppContext';
 import { auth } from '../firebase';
 import PhotoManager from '../components/PhotoManager';
 import ProfileAvatarPicker, { buildAvatarUrl } from '../components/ProfileAvatarPicker';
-import { containsTenDigitNumber } from '../utils/safetyGuard';
+import { screen } from '../utils/safetyDetector';
 import { resizeAndCompressImage } from '../utils/imageCompress';
 import {
   FridaySceneScreen,
@@ -171,7 +171,7 @@ export default function OnboardingPage() {
       setError('Only users aged 18 to 35 are allowed.');
       return;
     }
-    if ([name, city, college, lookDescription].some((f) => containsTenDigitNumber(f))) {
+    if ([name, city, college, lookDescription].some((f) => screen(f).category === 'number')) {
       setError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
       return;
     }
@@ -200,7 +200,7 @@ export default function OnboardingPage() {
   };
 
   const handleAdminSkip = () => {
-    if (!user.isAdmin && !isAdminEmail(user.email)) return;
+    if (!user.isAdmin) return;
     setError('');
     if (screen === 8) goTo(85);
     else if (screen === 85) goTo(9);
@@ -325,7 +325,7 @@ export default function OnboardingPage() {
             </span>
 
             <div className="flex items-center gap-2">
-              {(user.isAdmin || isAdminEmail(user.email)) && (
+              {Boolean(user.isAdmin) && (
                 <>
                   <Link
                     to="/dashboard"

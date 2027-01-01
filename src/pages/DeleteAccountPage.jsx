@@ -465,7 +465,7 @@ export default function DeleteAccountPage() {
                 ) : (
                   <div className="p-3.5 rounded-xl bg-[#DCFCE7] border border-emerald-200 text-[#166534] text-xs font-semibold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                    <span>Identity verified. You can now permanently delete your account.</span>
+                    <span>Identity verified. All personal data &amp; photos will be erased; only safety reports made against you (if any) are retained.</span>
                   </div>
                 )}
 

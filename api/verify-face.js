@@ -83,10 +83,10 @@ export default async function handler(req, res) {
     return res.status(503).json({ detail: 'Face verification service is not configured on the server.' });
   }
 
-  const primaryModel = readServerEnv('GEMINI_MODEL') || 'gemini-2.5-flash';
+  const primaryModel = readServerEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
   let result = await callGeminiFaceMatch(apiKey, primaryModel, idBase64, idMimeType, selfieBase64, selfieMimeType);
-  if (!result && primaryModel !== 'gemini-2.5-flash') {
-    result = await callGeminiFaceMatch(apiKey, 'gemini-2.5-flash', idBase64, idMimeType, selfieBase64, selfieMimeType);
+  if (!result && primaryModel !== 'gemini-3.5-flash-lite') {
+    result = await callGeminiFaceMatch(apiKey, 'gemini-3.5-flash-lite', idBase64, idMimeType, selfieBase64, selfieMimeType);
   }
 
   if (!result) {

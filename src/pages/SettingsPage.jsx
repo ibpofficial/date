@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldCheck, User, Sliders, Bell, Lock, LogOut, Download, Ban, Trash2, AlertTriangle, Loader2, Sparkles } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import { auth } from '../firebase';
+import { reauthenticateWithPopup } from 'firebase/auth';
+import { auth, googleProvider } from '../firebase';
 import { useApp } from '../context/AppContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
-import { containsTenDigitNumber } from '../utils/safetyGuard';
+import { screen } from '../utils/safetyDetector';
 import { getNotificationPermission } from '../utils/notifications';
 
 function ToggleSwitch({ checked, onChange, label, description, highlight = false }) {
@@ -58,13 +59,17 @@ export default function SettingsPage() {
   const [maxDistance, setMaxDistance] = useState(user.preferences.maxDistanceKm || 25);
   const [isPaused, setIsPaused] = useState(user.isPaused);
   const [hideFromExplore, setHideFromExplore] = useState(Boolean(user.hideFromExplore));
-  const [showLastOnline, setShowLastOnline] = useState(user.showLastOnline !== false);
-  const [detectAbuseAndFoulPlay, setDetectAbuseAndFoulPlay] = useState(user.detectAbuseAndFoulPlay !== false);
+  const [showLastOnline, setShowLastOnline] = useState(Boolean(user.showLastOnline));
+  const [readReceipts, setReadReceipts] = useState(Boolean(user.readReceipts));
+  const [onlyICanSendFirstMessage, setOnlyICanSendFirstMessage] = useState(Boolean(user.onlyICanSendFirstMessage));
+  const [requireNoteWithRequest, setRequireNoteWithRequest] = useState(Boolean(user.requireNoteWithRequest));
+  const [dailyRequestLimit, setDailyRequestLimit] = useState(Number(user.dailyRequestLimit || 10));
   const [blockPhoneNumbers, setBlockPhoneNumbers] = useState(user.blockPhoneNumbers !== false);
   const [strictNoHumanVibeCheck, setStrictNoHumanVibeCheck] = useState(user.strictNoHumanVibeCheck !== false);
   const [allowSparkSuggestions, setAllowSparkSuggestions] = useState(user.allowSparkSuggestions !== false);
   const [profileAvatarPublic, setProfileAvatarPublic] = useState(Boolean(user.profileAvatarPublic));
   const [hideCityFromPublic, setHideCityFromPublic] = useState(Boolean(user.hideCityFromPublic));
+  const [showInterestedInPublic, setShowInterestedInPublic] = useState(Boolean(user.showInterestedInPublic));
   const [verifiedOnly, setVerifiedOnly] = useState(true);
   const [notifications, setNotifications] = useState(user.notifications);
   const [pushPerm, setPushPerm] = useState(() => getNotificationPermission());
@@ -75,11 +80,12 @@ export default function SettingsPage() {
   const [deleteText, setDeleteText] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [deleteDone, setDeleteDone] = useState(false);
 
   const handleSave = async (e) => {
     e.preventDefault();
     setSaveError('');
-    if ([name, city, pronouns, bio].some((field) => containsTenDigitNumber(field))) {
+    if ([name, city, pronouns, bio].some((field) => screen(field).category === 'number')) {
       setSaveError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
       return;
     }
@@ -122,12 +128,16 @@ export default function SettingsPage() {
       isPaused,
       hideFromExplore,
       showLastOnline,
-      detectAbuseAndFoulPlay,
+      readReceipts,
+      onlyICanSendFirstMessage,
+      requireNoteWithRequest,
+      dailyRequestLimit: Number(dailyRequestLimit),
       blockPhoneNumbers,
       strictNoHumanVibeCheck,
       allowSparkSuggestions,
       profileAvatarPublic,
       hideCityFromPublic,
+      showInterestedInPublic,
       preferences: {
         ...user.preferences,
         ageRange: [Number(minAge), Math.max(Number(minAge), Number(maxAge))],
@@ -163,10 +173,14 @@ export default function SettingsPage() {
     setDeleteError('');
     setDeleting(true);
     try {
+      if (auth?.currentUser && googleProvider) {
+        await reauthenticateWithPopup(auth.currentUser, googleProvider);
+      }
       await deleteAccount();
-      navigate('/');
+      setDeleteDone(true);
     } catch (err) {
-      setDeleteError(err?.message || 'Could not delete account. Please sign out, sign back in, and try again.');
+      setDeleteError(err?.message || 'Could not delete account. Please retry.');
+    } finally {
       setDeleting(false);
     }
   };
@@ -323,16 +337,9 @@ export default function SettingsPage() {
               <h2 className="font-display text-2xl font-semibold">AI Detection &amp; Chat Safety</h2>
             </div>
 
-            <ToggleSwitch
-              highlight
-              checked={detectAbuseAndFoulPlay}
-              onChange={(next) => {
-                setDetectAbuseAndFoulPlay(next);
-                updateUser({ detectAbuseAndFoulPlay: next });
-              }}
-              label="Auto-detect abusive language & foul play"
-              description="On by default: blocks abusive words and suspicious scam messages in chat."
-            />
+            <p className="text-xs text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5">
+              Abuse and harassment detection is always active on unblur to keep every conversation safe.
+            </p>
 
             <ToggleSwitch
               checked={blockPhoneNumbers}
@@ -388,9 +395,49 @@ export default function SettingsPage() {
                 setIsPaused(next);
                 updateUser({ isPaused: next });
               }}
-              label="Pause new pairings"
+              label="Pause discovery"
               description="Keep active chats open while pausing discovery."
             />
+
+            <ToggleSwitch
+              checked={onlyICanSendFirstMessage}
+              onChange={(next) => {
+                setOnlyICanSendFirstMessage(next);
+                updateUser({ onlyICanSendFirstMessage: next });
+              }}
+              label="Only I can send the first message"
+              description="New matches must wait for you to say hello first."
+            />
+
+            <ToggleSwitch
+              checked={requireNoteWithRequest}
+              onChange={(next) => {
+                setRequireNoteWithRequest(next);
+                updateUser({ requireNoteWithRequest: next });
+              }}
+              label="Require a note with requests"
+              description="People must include a short intro note when sending you a request."
+            />
+
+            <div className="flex items-center justify-between gap-4 py-2.5 border-t border-[#E2E8F0]">
+              <div>
+                <span className="block text-sm font-medium text-[#0F172A]">Daily request limit</span>
+                <span className="block text-xs text-[#64748B]">Max connection requests you can send per day.</span>
+              </div>
+              <select
+                value={dailyRequestLimit}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setDailyRequestLimit(val);
+                  updateUser({ dailyRequestLimit: val });
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm"
+              >
+                <option value={5}>5 / day</option>
+                <option value={10}>10 / day</option>
+                <option value={20}>20 / day</option>
+              </select>
+            </div>
 
             <ToggleSwitch
               checked={hideFromExplore}
@@ -413,13 +460,33 @@ export default function SettingsPage() {
             />
 
             <ToggleSwitch
+              checked={showInterestedInPublic}
+              onChange={(next) => {
+                setShowInterestedInPublic(next);
+                updateUser({ showInterestedInPublic: next });
+              }}
+              label="Show 'Interested in' on my public profile"
+              description="Off by default. Only shown to others if you turn this on."
+            />
+
+            <ToggleSwitch
               checked={showLastOnline}
               onChange={(next) => {
                 setShowLastOnline(next);
                 updateUser({ showLastOnline: next });
               }}
-              label="Show last online status"
-              description="Let matches see roughly when you were last active."
+              label="Show online status"
+              description="Off by default. Let matches see roughly when you were last active."
+            />
+
+            <ToggleSwitch
+              checked={readReceipts}
+              onChange={(next) => {
+                setReadReceipts(next);
+                updateUser({ readReceipts: next });
+              }}
+              label="Read receipts"
+              description="Off by default. Show when you have read a message."
             />
 
             <ToggleSwitch
@@ -564,21 +631,91 @@ export default function SettingsPage() {
         <section className="rounded-xl border border-red-200 bg-red-50/60 p-6 space-y-4">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <h2 className="font-display text-xl font-semibold text-red-950">Permanently Delete Account</h2>
-              <p className="text-xs text-red-800 leading-relaxed">
-                This permanently removes your profile, onboarding answers, photos, connections, and chat history from unblur and its database. This action cannot be undone.
+              <p className="text-xs text-red-900 leading-relaxed">
+                Deleting your account permanently removes your Supabase original &amp; blurred photos, profile, public profile, verification, likes, blocks, connections, chats, reveals, consents, waiting-room messages, feedback, and Firebase Auth account.
+              </p>
+              <p className="text-xs font-semibold text-red-950">
+                Only safety reports made against your account are retained for community safety.
               </p>
             </div>
           </div>
 
-          <Link
-            to="/delete-account"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-red-300 bg-white hover:bg-red-100 text-red-700 text-xs font-semibold min-h-[42px]"
-          >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
-            <span>Delete my account permanently</span>
-          </Link>
+          {deleteDone ? (
+            <div role="status" className="rounded-xl bg-white border border-emerald-200 p-4 space-y-2 text-xs text-[#166534]">
+              <p className="font-semibold">Your account and all personal data have been permanently deleted and verified gone.</p>
+              <p>Only safety reports made against your account (if any) are retained.</p>
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="px-4 py-2 rounded-full bg-[#0F172A] text-white font-semibold"
+              >
+                Return to Home
+              </button>
+            </div>
+          ) : !showDeleteConfirm ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-red-300 bg-white hover:bg-red-100 text-red-700 text-xs font-semibold min-h-[42px]"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden="true" />
+                <span>Delete my account permanently</span>
+              </button>
+              <Link
+                to="/delete-account"
+                className="text-xs font-medium text-red-800 underline"
+              >
+                Open guided exit flow
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-3 bg-white border border-red-200 rounded-xl p-4">
+              <label htmlFor="delete-confirm-input" className="block text-xs font-semibold text-[#0F172A]">
+                Type DELETE to confirm, then sign in with Google again:
+              </label>
+              <input
+                id="delete-confirm-input"
+                type="text"
+                value={deleteText}
+                onChange={(e) => {
+                  setDeleteText(e.target.value);
+                  if (deleteError) setDeleteError('');
+                }}
+                placeholder="Type DELETE"
+                className="w-full px-3.5 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm"
+              />
+              {deleteError && (
+                <p role="alert" className="text-xs text-red-700 font-medium">
+                  {deleteError}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={handleDeleteAccount}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold min-h-[40px]"
+                >
+                  {deleting && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
+                  <span>{deleting ? 'Deleting & verifying...' : 'Sign in again & Delete Account'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => {
+                    setShowDeleteConfirm(false);
+                    setDeleteError('');
+                  }}
+                  className="px-4 py-2 rounded-full border border-[#E2E8F0] text-xs font-medium text-[#475569]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       </div>
     </AppShell>

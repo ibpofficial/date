@@ -1,27 +1,63 @@
 import { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, PhoneCall, ExternalLink } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
 import { SAFETY_GUIDELINES } from '../data/demoData';
 
+const HELPLINES = [
+  {
+    number: '112',
+    label: 'Emergency',
+    description: 'National emergency police, ambulance & immediate danger response.',
+    href: 'tel:112',
+  },
+  {
+    number: '181',
+    label: "Women's Helpline",
+    description: '24/7 confidential support for women facing harassment, abuse, or distress.',
+    href: 'tel:181',
+  },
+  {
+    number: '1930',
+    label: 'Cyber Crime Helpline',
+    description: 'Report online blackmail, financial fraud, or non-consensual photo sharing.',
+    href: 'tel:1930',
+    portal: 'https://cybercrime.gov.in',
+  },
+];
+
 export default function SafetyCentrePage() {
-  const { chats, blockChat, submitReport } = useApp();
+  const { chats, blockUser, submitReport } = useApp();
   const [selectedChat, setSelectedChat] = useState(chats[0]?.id || '');
   const [reason, setReason] = useState('Pressuring for early reveal');
   const [details, setDetails] = useState('');
+  const [includeEvidence, setIncludeEvidence] = useState(true);
   const [alsoBlock, setAlsoBlock] = useState(true);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedChat) return;
-    submitReport({ chatId: selectedChat, reason, details });
-    if (alsoBlock) {
-      blockChat(selectedChat);
+    setError('');
+    const chat = chats.find((c) => c.id === selectedChat);
+    if (!chat) return;
+    try {
+      await submitReport({
+        pairKey: chat.pairKey,
+        reportedUid: chat.otherUid,
+        reason,
+        details,
+        includeEvidence,
+      });
+      if (alsoBlock) {
+        await blockUser(chat.otherUid);
+      }
+      setDetails('');
+      setSubmitted(true);
+      setTimeout(() => setSubmitted(false), 3000);
+    } catch (err) {
+      setError(err?.message || 'Could not submit report.');
     }
-    setDetails('');
-    setSubmitted(true);
-    setTimeout(() => setSubmitted(false), 3000);
   };
 
   return (
@@ -37,6 +73,42 @@ export default function SafetyCentrePage() {
           </h1>
         </div>
 
+        {/* 24/7 Emergency & Women's Helplines */}
+        <section className="space-y-3">
+          <h2 className="font-display text-2xl font-semibold text-[#0F172A]">
+            24/7 Helplines &amp; Cyber Crime Support
+          </h2>
+          <div className="grid sm:grid-cols-3 gap-4">
+            {HELPLINES.map((h) => (
+              <div key={h.number} className="card-elevated rounded-xl p-5 space-y-2.5 border border-rose-200 bg-rose-50/30">
+                <div className="flex items-center justify-between">
+                  <span className="font-display text-2xl font-bold text-[#0F172A]">{h.number}</span>
+                  <a
+                    href={h.href}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0F172A] text-white text-xs font-semibold"
+                  >
+                    <PhoneCall className="w-3 h-3" aria-hidden="true" />
+                    <span>Call {h.number}</span>
+                  </a>
+                </div>
+                <p className="text-sm font-semibold text-[#0F172A]">{h.label}</p>
+                <p className="text-xs text-[#475569] leading-relaxed">{h.description}</p>
+                {h.portal && (
+                  <a
+                    href={h.portal}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
+                  >
+                    <span>cybercrime.gov.in</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+
         <div className="grid sm:grid-cols-3 gap-4">
           {SAFETY_GUIDELINES.map((item) => (
             <div key={item.id} className="card-elevated rounded-xl p-5 space-y-2">
@@ -48,6 +120,12 @@ export default function SafetyCentrePage() {
 
         <form onSubmit={handleSubmit} className="card-elevated rounded-xl p-6 space-y-4">
           <h2 className="font-display text-2xl font-semibold text-[#0F172A]">Report or block a match</h2>
+
+          {error && (
+            <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              {error}
+            </p>
+          )}
 
           {chats.length === 0 ? (
             <p className="text-sm text-[#475569]">No active conversations available to report.</p>
@@ -64,7 +142,7 @@ export default function SafetyCentrePage() {
                   >
                     {chats.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.isRevealed ? c.realName : c.codename}
+                        {c.codename}
                       </option>
                     ))}
                   </select>
@@ -98,7 +176,19 @@ export default function SafetyCentrePage() {
                 />
               </div>
 
-              <label className="flex items-center gap-3 min-h-[44px]">
+              <label className="flex items-center gap-3 min-h-[40px]">
+                <input
+                  type="checkbox"
+                  checked={includeEvidence}
+                  onChange={(e) => setIncludeEvidence(e.target.checked)}
+                  className="w-4 h-4 accent-[#0F172A]"
+                />
+                <span className="text-sm text-[#475569]">
+                  Save the last 20 messages as evidence (kept even if the other person deletes their account)
+                </span>
+              </label>
+
+              <label className="flex items-center gap-3 min-h-[40px]">
                 <input
                   type="checkbox"
                   checked={alsoBlock}

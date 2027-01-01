@@ -46,14 +46,26 @@ const CORE_SCENARIO_META = [
 export default function InteractiveSituationsSection({
   situations,
   viewerSituations = null,
+  onAskAbout = null,
 }) {
-  const [expandedKey, setExpandedKey] = useState('raincheck');
+  const [revealedKeys, setRevealedKeys] = useState({});
   const [deckMode, setDeckMode] = useState('deck'); // 'deck' | 'grid'
   const [cardIdx, setCardIdx] = useState(0);
 
-  const deepQuestions = situations?.deepQuestions || [];
+  const visibleScenarios = CORE_SCENARIO_META.filter(
+    (m) => situations?.[m.key] && situations[m.key] !== 'Not specified'
+  );
+  const deepQuestions = (situations?.deepQuestions || []).filter((dq) => Boolean(dq?.answer));
   const safeIdx = deepQuestions.length ? cardIdx % deepQuestions.length : 0;
   const activeDeep = deepQuestions[safeIdx];
+
+  if (visibleScenarios.length === 0 && deepQuestions.length === 0) {
+    return (
+      <section className="bg-white border border-[#E2E8F0] rounded-2xl p-6 text-sm text-[#64748B]">
+        No situational answers shared yet.
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-5">
@@ -63,65 +75,75 @@ export default function InteractiveSituationsSection({
             Real-Life Situations
           </h2>
           <p className="text-xs text-[#64748B]">
-            Tap any scenario card to inspect how they respond in real moments.
+            Guess their answer, then tap any card to reveal how they respond.
           </p>
         </div>
       </div>
 
-      {/* 4 Core Interactive Scenario Cards */}
+      {/* Core Guess-Their-Answer Tap-to-Reveal Cards */}
       <div className="grid sm:grid-cols-2 gap-3">
-        {CORE_SCENARIO_META.map((meta) => {
+        {visibleScenarios.map((meta) => {
           const Icon = meta.icon;
-          const answer = situations?.[meta.key] || 'Not specified';
+          const answer = situations[meta.key];
           const viewerAnswer = viewerSituations?.[meta.key];
-          const sameChoice = Boolean(viewerAnswer && viewerAnswer === answer && answer !== 'Not specified');
-          const isExpanded = expandedKey === meta.key;
+          const sameChoice = Boolean(viewerAnswer && viewerAnswer === answer);
+          const isRevealed = Boolean(revealedKeys[meta.key]);
 
           return (
-            <motion.button
+            <motion.div
               key={meta.key}
-              type="button"
               whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => setExpandedKey(isExpanded ? '' : meta.key)}
               className={`text-left rounded-2xl border p-4 transition-all bg-gradient-to-br ${
-                isExpanded ? `${meta.accent} shadow-sm` : 'from-white to-slate-50/60 border-[#E2E8F0] hover:border-slate-300'
+                isRevealed ? `${meta.accent} shadow-sm` : 'from-white to-slate-50/60 border-[#E2E8F0] hover:border-slate-300'
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center flex-shrink-0 shadow-2xs">
-                    <Icon className="w-4 h-4 text-[#0F172A]" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-semibold text-[#64748B]">{meta.title}</p>
-                    <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{answer}</p>
+              <button
+                type="button"
+                onClick={() => setRevealedKeys((prev) => ({ ...prev, [meta.key]: !prev[meta.key] }))}
+                className="w-full text-left"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-9 h-9 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center flex-shrink-0 shadow-2xs">
+                      <Icon className="w-4 h-4 text-[#0F172A]" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-semibold text-[#64748B]">{meta.title}</p>
+                      <p className="text-xs text-[#475569] mt-0.5">{meta.prompt}</p>
+                    </div>
                   </div>
+                  {isRevealed && sameChoice && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-semibold flex-shrink-0">
+                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                      Same
+                    </span>
+                  )}
                 </div>
-                {sameChoice && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-semibold flex-shrink-0">
-                    <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                    Same
-                  </span>
-                )}
-              </div>
 
-              <AnimatePresence initial={false}>
-                {isExpanded && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="overflow-hidden"
+                <div className="mt-3 pt-2.5 border-t border-slate-200/70">
+                  {isRevealed ? (
+                    <p className="text-sm font-semibold text-[#0F172A]">{answer}</p>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8]">
+                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                      Guess their answer · Tap to reveal
+                    </span>
+                  )}
+                </div>
+              </button>
+
+              {isRevealed && onAskAbout && (
+                <div className="mt-2.5 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => onAskAbout(`About "${meta.title}": I'd love to hear why you picked "${answer}"!`)}
+                    className="px-3 py-1 rounded-full bg-white border border-[#E2E8F0] hover:bg-[#0F172A] hover:text-white text-[11px] font-semibold text-[#0F172A] transition-colors"
                   >
-                    <p className="text-xs text-[#475569] mt-3 pt-2.5 border-t border-slate-200/70 leading-relaxed">
-                      <span className="font-semibold text-[#0F172A]">Scenario:</span> {meta.prompt}
-                    </p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.button>
+                    Ask about this
+                  </button>
+                </div>
+              )}
+            </motion.div>
           );
         })}
       </div>

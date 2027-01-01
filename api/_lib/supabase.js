@@ -27,7 +27,32 @@ export async function uploadToSupabase(objectPath, buffer, contentType = 'image/
   return objectPath;
 }
 
+export async function listSupabasePrefix(prefix) {
+  const res = await fetch(
+    `${SUPABASE_URL}/storage/v1/object/list/${SUPABASE_BUCKET}`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        apikey: SUPABASE_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ prefix, limit: 100, offset: 0 }),
+    }
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Supabase list failed: ${res.status} ${errText}`);
+  }
+  const items = await res.json();
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((item) => item && item.name && !item.name.endsWith('/'))
+    .map((item) => `${prefix.replace(/\/$/, '')}/${item.name}`);
+}
+
 export async function deleteFromSupabase(objectPaths) {
+  if (!Array.isArray(objectPaths) || objectPaths.length === 0) return true;
   const res = await fetch(
     `${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}`,
     {

@@ -39,6 +39,9 @@ export default function DmsPage() {
                       {req.codename}, {req.age}
                     </Link>
                     <p className="text-xs text-[#64748B]">{req.city || 'Nearby'}</p>
+                    {req.note && (
+                      <p className="text-xs text-[#0F172A] mt-1">&ldquo;{req.note}&rdquo;</p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <button

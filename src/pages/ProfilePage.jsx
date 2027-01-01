@@ -8,7 +8,7 @@ import VibeGalleryManager from '../components/VibeGalleryManager';
 import InteractiveSituationsSection from '../components/InteractiveSituationsSection';
 import { useApp } from '../context/AppContext';
 import { formatProfileSections } from '../utils/profileFormatters';
-import { containsTenDigitNumber } from '../utils/safetyGuard';
+import { screen } from '../utils/safetyDetector';
 
 function SectionHeader({ title, hidden, onToggle, previewMode }) {
   return (
@@ -105,7 +105,7 @@ export default function ProfilePage() {
     setAboutError('');
     if (
       [bio, likesSummary, city, pronouns, name, occupation, lookDescription, education, languages, describeYourself, perfectDay, lookingForNote].some((f) =>
-        containsTenDigitNumber(f)
+        screen(f).category === 'number'
       )
     ) {
       setAboutError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');

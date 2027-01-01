@@ -88,12 +88,12 @@ async function checkWithGemini(base64, mimeType) {
   const apiKey = readServerEnv('GEMINI_API_KEY');
   if (!apiKey) return null;
 
-  const primaryModel = readServerEnv('GEMINI_MODEL') || 'gemini-2.5-flash';
+  const primaryModel = readServerEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
   const attempt1 = await callGeminiVision(apiKey, primaryModel, base64, mimeType);
   if (attempt1.result) return attempt1.result;
 
-  if (primaryModel !== 'gemini-2.5-flash') {
-    const attempt2 = await callGeminiVision(apiKey, 'gemini-2.5-flash', base64, mimeType);
+  if (primaryModel !== 'gemini-3.5-flash-lite') {
+    const attempt2 = await callGeminiVision(apiKey, 'gemini-3.5-flash-lite', base64, mimeType);
     if (attempt2.result) return attempt2.result;
   }
   return null;

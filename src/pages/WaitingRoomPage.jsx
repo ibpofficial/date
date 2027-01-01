@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Clock,
@@ -15,116 +15,13 @@ import {
   Sparkles,
   ArrowRight,
   Loader2,
-  Send,
-  ShieldAlert,
-  Lock,
-  MessageSquare,
 } from 'lucide-react';
-import { onValue, push, ref } from 'firebase/database';
-import { db } from '../firebase';
-import { validateSafeText } from '../utils/safetyGuard';
 import AppShell from '../components/AppShell';
-import { useApp, isAdminEmail } from '../context/AppContext';
-
-const OPEN_HOUR = 20; // 8:00 PM
-const CLOSE_HOUR = 22; // 10:00 PM (2 hours daily)
-
-function getWindowStatus(now = new Date()) {
-  const hour = now.getHours();
-  const isOpen = hour >= OPEN_HOUR && hour < CLOSE_HOUR;
-  const target = new Date(now);
-  if (isOpen) {
-    target.setHours(CLOSE_HOUR, 0, 0, 0);
-  } else {
-    if (hour >= CLOSE_HOUR) {
-      target.setDate(target.getDate() + 1);
-    }
-    target.setHours(OPEN_HOUR, 0, 0, 0);
-  }
-  const diffMs = Math.max(0, target.getTime() - now.getTime());
-  const mins = Math.floor(diffMs / 60000);
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return {
-    isOpen,
-    countdown: `${h}h ${m}m`,
-  };
-}
-
-function getAnonAlias(uid) {
-  let hash = 0;
-  const str = String(uid || 'guest') + new Date().toISOString().slice(0, 10);
-  for (let i = 0; i < str.length; i += 1) {
-    hash = (hash * 31 + str.charCodeAt(i)) % 9000;
-  }
-  return `Anon #${1000 + Math.abs(hash)}`;
-}
+import { useApp } from '../context/AppContext';
 
 export default function WaitingRoomPage() {
   const { user, updateUser } = useApp();
   const [saving, setSaving] = useState(false);
-  const [now, setNow] = useState(() => new Date());
-  const [adminOverrideOpen, setAdminOverrideOpen] = useState(false);
-  const [anonMessages, setAnonMessages] = useState([]);
-  const [anonDraft, setAnonDraft] = useState('');
-  const [anonError, setAnonError] = useState('');
-
-  const isAdmin = Boolean(user.isAdmin || isAdminEmail(user.email));
-  const { isOpen, countdown } = useMemo(() => getWindowStatus(now), [now]);
-  const chatOpen = isOpen || (isAdmin && adminOverrideOpen);
-  const myAlias = useMemo(() => getAnonAlias(user.id), [user.id]);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(t);
-  }, []);
-
-  useEffect(() => {
-    if (!db || !chatOpen) return undefined;
-    const unsub = onValue(
-      ref(db, 'waitingRoomChat/messages'),
-      (snap) => {
-        const val = snap.val() || {};
-        const todayStart = new Date();
-        todayStart.setHours(0, 0, 0, 0);
-        const list = Object.entries(val)
-          .map(([id, m]) => ({ id, ...m }))
-          .filter((m) => (m.createdAt || 0) >= todayStart.getTime())
-          .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
-          .slice(-60);
-        setAnonMessages(list);
-      },
-      () => {}
-    );
-    return () => unsub();
-  }, [chatOpen]);
-
-  const handleSendAnon = async (e) => {
-    e.preventDefault();
-    setAnonError('');
-    if (!chatOpen || !anonDraft.trim() || !db) return;
-    const check = validateSafeText(anonDraft, {
-      checkAbuse: user.detectAbuseAndFoulPlay !== false,
-    });
-    if (!check.ok) {
-      setAnonError(check.error);
-      return;
-    }
-    const text = anonDraft.trim();
-    setAnonDraft('');
-    try {
-      await push(ref(db, 'waitingRoomChat/messages'), {
-        alias: myAlias,
-        senderUid: user.id,
-        text,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        createdAt: Date.now(),
-      });
-    } catch {
-      setAnonDraft(text);
-      setAnonError('Could not send message. Check your connection.');
-    }
-  };
 
   const paused = Boolean(user.isPaused);
   const prefs = user.preferences || {};
@@ -252,126 +149,6 @@ export default function WaitingRoomPage() {
               </Link>
             </div>
           </div>
-        </section>
-
-        {/* 2-Hour Daily Anonymous Waiting Room Lounge */}
-        <section className="card-elevated rounded-2xl p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
-                <h2 className="font-display text-2xl font-semibold text-[#0F172A]">
-                  Anonymous Lounge (2 Hours Daily)
-                </h2>
-              </div>
-              <p className="text-xs text-[#475569]">
-                Open every day from <strong>8:00 PM – 10:00 PM</strong>. All participants chat anonymously using daily aliases.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  chatOpen ? 'bg-[#DCFCE7] text-[#166534]' : 'bg-[#F1F5F9] text-[#475569]'
-                }`}
-              >
-                {chatOpen ? `Open · closes in ${countdown}` : `Locked · opens in ${countdown}`}
-              </span>
-              {isAdmin && !isOpen && (
-                <button
-                  type="button"
-                  onClick={() => setAdminOverrideOpen((v) => !v)}
-                  className="px-3 py-1 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold"
-                >
-                  {adminOverrideOpen ? 'Lock Preview' : 'Admin Open'}
-                </button>
-              )}
-            </div>
-          </div>
-
-          <ul className="grid sm:grid-cols-3 gap-2.5 text-xs text-[#475569]">
-            <li className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
-              <strong className="text-[#0F172A] block">1. Strictly 2 hours/day</strong>
-              Chat opens 8:00 PM – 10:00 PM daily. Outside this window, the lounge stays locked.
-            </li>
-            <li className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
-              <strong className="text-[#0F172A] block">2. 100% Anonymous</strong>
-              Your identity is hidden behind a daily alias (yours today: <strong>{myAlias}</strong>).
-            </li>
-            <li className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
-              <strong className="text-[#0F172A] block">3. Zero Phone Numbers</strong>
-              10-digit mobile numbers and abusive language are blocked automatically.
-            </li>
-          </ul>
-
-          {!chatOpen ? (
-            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-8 text-center space-y-2">
-              <Lock className="w-6 h-6 text-[#64748B] mx-auto" aria-hidden="true" />
-              <p className="font-display text-lg font-semibold text-[#0F172A]">
-                Anonymous chat opens at 8:00 PM
-              </p>
-              <p className="text-xs text-[#64748B]">
-                Come back in {countdown} to join everyone live for the 2-hour anonymous session.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="h-64 overflow-y-auto rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 space-y-2.5">
-                {anonMessages.length === 0 ? (
-                  <p className="text-xs text-[#64748B] text-center py-16">
-                    Lounge is open! Say hello anonymously as {myAlias}.
-                  </p>
-                ) : (
-                  anonMessages.map((m) => {
-                    const isMe = m.senderUid === user.id;
-                    return (
-                      <div key={m.id} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                        <span className="text-[10px] font-semibold text-[#64748B] mb-0.5">
-                          {isMe ? `${myAlias} (You)` : m.alias} · {m.timestamp}
-                        </span>
-                        <div
-                          className={`max-w-[80%] px-3.5 py-2 rounded-2xl text-xs ${
-                            isMe
-                              ? 'bg-[#0F172A] text-white rounded-br-sm'
-                              : 'bg-white border border-[#E2E8F0] text-[#0F172A] rounded-bl-sm'
-                          }`}
-                        >
-                          {m.text}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              {anonError && (
-                <div role="alert" className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-                  <span>{anonError}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleSendAnon} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={anonDraft}
-                  onChange={(e) => {
-                    setAnonDraft(e.target.value);
-                    if (anonError) setAnonError('');
-                  }}
-                  placeholder={`Message anonymously as ${myAlias}...`}
-                  className="flex-1 px-4 py-2.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[44px]"
-                />
-                <button
-                  type="submit"
-                  aria-label="Send anonymous message"
-                  className="px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px] inline-flex items-center gap-1.5"
-                >
-                  <Send className="w-4 h-4" aria-hidden="true" />
-                  <span>Send</span>
-                </button>
-              </form>
-            </div>
-          )}
         </section>
 
         <div className="grid md:grid-cols-2 gap-5">

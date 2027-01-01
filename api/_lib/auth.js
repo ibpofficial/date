@@ -24,9 +24,18 @@ export async function verifyFirebaseToken(req) {
     const data = await res.json();
     const user = data?.users?.[0];
     if (!user?.localId) return null;
+    let claims = {};
+    if (user.customAttributes) {
+      try {
+        claims = JSON.parse(user.customAttributes);
+      } catch {
+        claims = {};
+      }
+    }
     return {
       uid: user.localId,
       email: user.email || '',
+      isAdmin: Boolean(claims.admin),
       idToken,
     };
   } catch {

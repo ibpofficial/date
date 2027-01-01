@@ -6,7 +6,7 @@ import AppShell from '../components/AppShell';
 import AmbientHeartsBg from '../components/AmbientHeartsBg';
 import WaitingRoomButton from '../components/WaitingRoomButton';
 import { buildAvatarUrl } from '../components/ProfileAvatarPicker';
-import { useApp, getPairKey, isAdminEmail } from '../context/AppContext';
+import { useApp, getPairKey } from '../context/AppContext';
 import { DAILY_QUESTION, SPARK_PROMPTS } from '../data/demoData';
 
 export default function DashboardPage() {
@@ -64,7 +64,7 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
-            {(user.isAdmin || isAdminEmail(user.email)) && (
+            {Boolean(user.isAdmin) && (
               <Link
                 to="/admin"
                 className="px-3 py-1.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-xs font-semibold min-h-[32px] inline-flex items-center"

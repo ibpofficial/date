@@ -46,7 +46,12 @@ export const INITIAL_USER = {
     weeklyDigest: false,
   },
   isPaused: false,
-  detectAbuseAndFoulPlay: true,
+  showLastOnline: false,
+  readReceipts: false,
+  showInterestedInPublic: false,
+  onlyICanSendFirstMessage: false,
+  requireNoteWithRequest: false,
+  dailyRequestLimit: 10,
   onboardingComplete: false,
 };
 
