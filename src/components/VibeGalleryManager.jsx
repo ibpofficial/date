@@ -36,7 +36,7 @@ export default function VibeGalleryManager({ images = [], onChange }) {
         return;
       }
 
-      // 2. Server-side AI + Python OpenCV check (when available)
+      // 2. Server-side safety check (when available)
       const token = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
       let serverChecked = false;
       try {
@@ -57,7 +57,7 @@ export default function VibeGalleryManager({ images = [], onChange }) {
             setError(data.reason || 'Human detected! Only upload photos without people.');
             return;
           }
-        } else if (res.status !== 503) {
+        } else if (res.status !== 503 && res.status !== 401 && !localCheck.checked) {
           throw new Error(data.error || 'Could not verify image. Please try again.');
         }
       } catch (serverErr) {
@@ -105,14 +105,14 @@ export default function VibeGalleryManager({ images = [], onChange }) {
         </div>
         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#166534] bg-[#DCFCE7] px-2.5 py-1 rounded-full">
           <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-          AI &amp; Python Checked
+          Safety Checked
         </span>
       </div>
 
       <div className="rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-amber-900">
         <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
         <span>
-          <strong>Warning: No humans allowed.</strong> Images are compressed and checked by AI &amp; Python before upload. If any person or face is detected, the image will be rejected.
+          <strong>Warning: No humans allowed.</strong> Images are compressed and automatically checked before upload. If any person or face is detected, the image will be rejected.
         </span>
       </div>
 

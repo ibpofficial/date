@@ -357,7 +357,7 @@ export default function SettingsPage() {
                 setStrictNoHumanVibeCheck(next);
                 updateUser({ strictNoHumanVibeCheck: next });
               }}
-              label="AI & Python no-human scan on Vibe Gallery"
+              label="Automated no-human safety scan on Vibe Gallery"
               description="Rejects any imported lifestyle image if a face or person is detected."
             />
 

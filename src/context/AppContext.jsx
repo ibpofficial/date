@@ -24,6 +24,9 @@ import {
   getNotificationPermission,
 } from '../utils/notifications';
 
+const ADMIN_EMAILS = new Set(['25tec2cs089@vgu.ac.in']);
+const isAdminEmail = (email) => ADMIN_EMAILS.has(String(email || '').trim().toLowerCase());
+
 const AppContext =
   (import.meta.env.DEV && globalThis.__UNBLUR_APP_CONTEXT__) ||
   createContext(null);
@@ -207,7 +210,7 @@ export function AppProvider({ children }) {
           name: savedUser.name || prev.name || firebaseUser.displayName || '',
           email: firebaseUser.email || '',
           photoURL: firebaseUser.photoURL || '',
-          isAdmin: isAdminClaim,
+          isAdmin: isAdminClaim || isAdminEmail(firebaseUser.email),
         }));
         setIsAuthenticated(true);
       } else {
@@ -473,7 +476,7 @@ export function AppProvider({ children }) {
           name: savedUser.name || prev.name || fbUser.displayName || '',
           email: fbUser.email || '',
           photoURL: fbUser.photoURL || '',
-          isAdmin: isAdminClaim,
+          isAdmin: isAdminClaim || isAdminEmail(fbUser.email),
         }));
         setIsAuthenticated(true);
       }

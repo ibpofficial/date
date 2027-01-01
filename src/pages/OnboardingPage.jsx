@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { auth } from '../firebase';
 import PhotoManager from '../components/PhotoManager';
 import ProfileAvatarPicker, { buildAvatarUrl } from '../components/ProfileAvatarPicker';
-import { screen } from '../utils/safetyDetector';
+import { screen as screenSafety } from '../utils/safetyDetector';
 import { resizeAndCompressImage } from '../utils/imageCompress';
 import {
   FridaySceneScreen,
@@ -171,7 +171,7 @@ export default function OnboardingPage() {
       setError('Only users aged 18 to 35 are allowed.');
       return;
     }
-    if ([name, city, college, lookDescription].some((f) => screen(f).category === 'number')) {
+    if ([name, city, college, lookDescription].some((f) => screenSafety(f).category === 'number')) {
       setError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
       return;
     }
@@ -192,10 +192,7 @@ export default function OnboardingPage() {
         // RTDB .validate rule also enforces 18-35 server-side
       }
     }
-    if (!faceStatus?.verified && !faceStatus?.unavailable) {
-      setError('Please verify your face match before continuing.');
-      return;
-    }
+    // Face verification is optional for now; users can proceed without verifying face match
     goTo(1);
   };
 
@@ -276,7 +273,7 @@ export default function OnboardingPage() {
 
       {/* Mobile-First Phone Viewport Frame */}
       <div
-        className={`relative z-10 w-full h-[100dvh] md:h-auto md:min-h-[740px] md:max-h-[860px] max-w-[430px] backdrop-blur-xl md:rounded-[32px] md:border md:shadow-2xl flex flex-col overflow-hidden transition-colors duration-500 ${isMidnight
+        className={`relative z-10 w-full min-h-[100dvh] md:min-h-[700px] md:max-h-[860px] max-w-[430px] backdrop-blur-xl md:rounded-[32px] md:border md:shadow-2xl flex flex-col overflow-hidden transition-colors duration-500 ${isMidnight
           ? 'bg-slate-900/85 md:border-white/15 text-white'
           : 'bg-white/75 md:border-white/80 text-slate-900'
           }`}
@@ -477,14 +474,14 @@ export default function OnboardingPage() {
                     <label className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-dashed border-slate-300 bg-white/70 text-center cursor-pointer min-h-[76px]">
                       <Upload className="w-4 h-4 text-slate-700" aria-hidden="true" />
                       <span className="text-[11px] font-medium text-slate-700 truncate max-w-full">
-                        {idFile ? idFile.name : 'Main Profile Photo *'}
+                        {idFile ? idFile.name : 'Main Profile Photo (Optional)'}
                       </span>
                       <input type="file" accept="image/*" className="sr-only" onChange={(e) => { setIdFile(e.target.files?.[0] || null); setFaceStatus(null); }} />
                     </label>
                     <label className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border border-dashed border-slate-300 bg-white/70 text-center cursor-pointer min-h-[76px]">
                       <Camera className="w-4 h-4 text-slate-700" aria-hidden="true" />
                       <span className="text-[11px] font-medium text-slate-700 truncate max-w-full">
-                        {selfieFile ? selfieFile.name : 'Live Selfie *'}
+                        {selfieFile ? selfieFile.name : 'Live Selfie (Optional)'}
                       </span>
                       <input type="file" accept="image/*" capture="user" className="sr-only" onChange={(e) => { setSelfieFile(e.target.files?.[0] || null); setFaceStatus(null); }} />
                     </label>
@@ -518,7 +515,7 @@ export default function OnboardingPage() {
                   />
 
                   <button type="button" disabled={verifyingFace} onClick={handleVerifyFace} className="w-full py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-900 min-h-[42px]">
-                    {verifyingFace ? 'Verifying...' : 'Verify Face Match'}
+                    {verifyingFace ? 'Verifying...' : 'Verify Face Match (Optional)'}
                   </button>
 
                   {faceStatus && (

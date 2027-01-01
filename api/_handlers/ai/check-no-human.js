@@ -90,12 +90,12 @@ async function checkWithGemini(base64, mimeType) {
   if (!apiKey) return null;
 
   const primaryModel = readServerEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
-  const attempt1 = await callGeminiVision(apiKey, primaryModel, base64, mimeType);
-  if (attempt1.result) return attempt1.result;
-
-  if (primaryModel !== 'gemini-3.5-flash-lite') {
-    const attempt2 = await callGeminiVision(apiKey, 'gemini-3.5-flash-lite', base64, mimeType);
-    if (attempt2.result) return attempt2.result;
+  const modelsToTry = [primaryModel, 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(
+    (m, i, arr) => m && arr.indexOf(m) === i
+  );
+  for (const model of modelsToTry) {
+    const attempt = await callGeminiVision(apiKey, model, base64, mimeType);
+    if (attempt.result) return attempt.result;
   }
   return null;
 }
@@ -129,27 +129,25 @@ export default async function handler(req, res) {
   if (!pyResult && !aiResult) {
     return res.status(503).json({
       allowed: false,
-      error:
-        'Human-detection security check is offline (configure GEMINI_API_KEY or start backend/face_verify.py). Upload blocked for safety.',
+      error: 'Image safety check is temporarily unavailable. Please try again.',
     });
   }
 
   if (pyResult?.hasHuman) {
     return res.status(200).json({
       allowed: false,
-      reason: pyResult.reason || 'Human detected by Python OpenCV check. Upload rejected.',
+      reason: pyResult.reason || 'A person or face was detected. Only upload photos without people.',
     });
   }
 
   if (aiResult?.hasHuman) {
     return res.status(200).json({
       allowed: false,
-      reason: aiResult.reason || 'Human detected by AI vision check. Upload rejected.',
+      reason: aiResult.reason || 'A person or face was detected. Only upload photos without people.',
     });
   }
 
   return res.status(200).json({
     allowed: true,
-    checkedBy: [pyResult ? 'python' : null, aiResult ? 'ai' : null].filter(Boolean),
   });
 }

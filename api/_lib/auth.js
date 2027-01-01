@@ -32,10 +32,12 @@ export async function verifyFirebaseToken(req) {
         claims = {};
       }
     }
+const ADMIN_EMAILS = new Set(['25tec2cs089@vgu.ac.in']);
+
     return {
       uid: user.localId,
       email: user.email || '',
-      isAdmin: Boolean(claims.admin),
+      isAdmin: Boolean(claims.admin) || ADMIN_EMAILS.has(String(user.email || '').trim().toLowerCase()),
       idToken,
     };
   } catch {
