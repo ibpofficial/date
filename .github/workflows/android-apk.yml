@@ -44,10 +44,10 @@ jobs:
       - name: Print Debug SHA-1
         working-directory: android
         run: |
-          if [ -f ~/.android/debug.keystore ]; then
-            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1 || true
+          if [ -f ~/.config/.android/debug.keystore ]; then
+            keytool -list -v -keystore ~/.config/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1 || true
           else
-            ./gradlew signingReport | grep -A 3 "Variant: debug" || true
+            ./gradlew signingReport | grep -A 8 "Variant: debug" | head -n 10 || true
           fi
 
       - name: Upload APK artifact
