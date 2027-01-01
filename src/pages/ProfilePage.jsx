@@ -88,13 +88,21 @@ export default function ProfilePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {user.isAdmin && import.meta.env.DEV && (
-              <Link
-                to="/onboarding"
-                className="px-4 py-2.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] text-sm font-medium min-h-[44px] inline-flex items-center"
-              >
-                Open Onboarding
-              </Link>
+            {user.isAdmin && (
+              <>
+                <Link
+                  to="/admin"
+                  className="px-4 py-2.5 rounded-lg bg-[#0F172A] text-white text-sm font-medium min-h-[44px] inline-flex items-center"
+                >
+                  Admin Panel
+                </Link>
+                <Link
+                  to="/onboarding"
+                  className="px-4 py-2.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] text-sm font-medium min-h-[44px] inline-flex items-center"
+                >
+                  Open Onboarding
+                </Link>
+              </>
             )}
             <button
               type="button"

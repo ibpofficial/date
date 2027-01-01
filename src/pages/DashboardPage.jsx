@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Lock, Clock, ShieldCheck, Sparkles, Check, Users } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import AmbientHeartsBg from '../components/AmbientHeartsBg';
-import { useApp } from '../context/AppContext';
+import { useApp, isAdminEmail } from '../context/AppContext';
 import { DAILY_QUESTION, SPARK_PROMPTS } from '../data/demoData';
 
 export default function DashboardPage() {
@@ -52,7 +52,15 @@ export default function DashboardPage() {
               Select any profile card to view their full personality details.
             </p>
           </div>
-          <div className="flex items-center gap-2.5 flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 flex-shrink-0">
+            {(user.isAdmin || isAdminEmail(user.email)) && (
+              <Link
+                to="/admin"
+                className="px-4 py-2.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-sm font-semibold min-h-[44px] inline-flex items-center"
+              >
+                Admin Panel
+              </Link>
+            )}
             <Link
               to="/profile"
               className="px-4 py-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-sm font-medium text-[#0F172A] min-h-[44px] inline-flex items-center"

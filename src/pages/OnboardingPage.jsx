@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ShieldCheck, Upload, Camera, CheckCircle2, Sparkles } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp, isAdminEmail } from '../context/AppContext';
 import { auth } from '../firebase';
 import PhotoManager from '../components/PhotoManager';
 import ProfileAvatarPicker from '../components/ProfileAvatarPicker';
@@ -162,7 +162,7 @@ export default function OnboardingPage() {
   };
 
   const handleAdminSkip = () => {
-    if (!import.meta.env.DEV) return;
+    if (!user.isAdmin && !isAdminEmail(user.email)) return;
     setError('');
     if (screen === 8) goTo(85);
     else if (screen === 85) goTo(9);
@@ -285,24 +285,24 @@ export default function OnboardingPage() {
             </span>
 
             <div className="flex items-center gap-2">
-              {user.isAdmin && (
-                <Link
-                  to="/dashboard"
-                  className={`text-xs font-medium ${isMidnight ? 'text-slate-300' : 'text-slate-600 hover:text-slate-900'}`}
-                >
-                  Home
-                </Link>
-              )}
-              {import.meta.env.DEV && (
-                <button
-                  type="button"
-                  onClick={handleAdminSkip}
-                  className={`text-xs font-semibold hover:underline ${
-                    isMidnight ? 'text-indigo-300' : 'text-blue-700'
-                  }`}
-                >
-                  Admin Skip
-                </button>
+              {(user.isAdmin || isAdminEmail(user.email)) && (
+                <>
+                  <Link
+                    to="/dashboard"
+                    className={`text-xs font-medium ${isMidnight ? 'text-slate-300' : 'text-slate-600 hover:text-slate-900'}`}
+                  >
+                    Home
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleAdminSkip}
+                    className={`text-xs font-semibold hover:underline ${
+                      isMidnight ? 'text-indigo-300' : 'text-blue-700'
+                    }`}
+                  >
+                    Admin Skip
+                  </button>
+                </>
               )}
             </div>
           </div>

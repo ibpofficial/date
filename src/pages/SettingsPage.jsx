@@ -142,13 +142,21 @@ export default function SettingsPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {user.isAdmin && import.meta.env.DEV && (
-              <Link
-                to="/onboarding"
-                className="px-3 py-1.5 rounded-full bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-xs font-semibold"
-              >
-                Open Onboarding
-              </Link>
+            {user.isAdmin && (
+              <>
+                <Link
+                  to="/admin"
+                  className="px-3 py-1.5 rounded-full bg-[#0F172A] text-white hover:bg-[#1E293B] text-xs font-semibold"
+                >
+                  Admin Panel
+                </Link>
+                <Link
+                  to="/onboarding"
+                  className="px-3 py-1.5 rounded-full bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-xs font-semibold"
+                >
+                  Open Onboarding
+                </Link>
+              </>
             )}
             <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-[#DCFCE7] text-[#166534]">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />

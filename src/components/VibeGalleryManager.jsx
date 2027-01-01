@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ImagePlus, Trash2, AlertTriangle, Loader2, ShieldCheck } from 'lucide-react';
 import { auth } from '../firebase';
 import { resizeAndCompressImage } from '../utils/imageCompress';
+import { detectHumanLocally } from '../utils/localHumanDetector';
 
 const MAX_VIBE_IMAGES = 4;
 
@@ -25,37 +26,60 @@ export default function VibeGalleryManager({ images = [], onChange }) {
 
     try {
       const { base64, mimeType } = await resizeAndCompressImage(file, 720, 0.72);
-      const token = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+      const dataUrl = `data:${mimeType};base64,${base64}`;
 
-      const res = await fetch('/api/ai/check-no-human', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ base64, mimeType }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not verify image. Please try again.');
+      // 1. Real local neural-network person detection (TensorFlow.js COCO-SSD)
+      const localCheck = await detectHumanLocally(dataUrl);
+      if (localCheck.hasHuman) {
+        setStatusMsg('');
+        setError(localCheck.reason || 'Human detected! Only upload photos without people.');
+        return;
       }
 
-      if (!data.allowed) {
-        setStatusMsg('');
-        setError(data.reason || 'Human detected! Only upload photos without people (places, hobbies, pets, food).');
-        return;
+      // 2. Server-side AI + Python OpenCV check (when available)
+      const token = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
+      let serverChecked = false;
+      try {
+        const res = await fetch('/api/ai/check-no-human', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({ base64, mimeType }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          serverChecked = true;
+          if (!data.allowed) {
+            setStatusMsg('');
+            setError(data.reason || 'Human detected! Only upload photos without people.');
+            return;
+          }
+        } else if (res.status !== 503) {
+          throw new Error(data.error || 'Could not verify image. Please try again.');
+        }
+      } catch (serverErr) {
+        if (!localCheck.checked) {
+          throw serverErr;
+        }
+      }
+
+      // Fail-closed: require at least one real detector to have completed
+      if (!localCheck.checked && !serverChecked) {
+        throw new Error('Could not verify image for humans. Please check your connection and try again.');
       }
 
       const next = [
         ...images,
         {
           id: `vibe-${Date.now()}`,
-          dataUrl: `data:${mimeType};base64,${base64}`,
+          dataUrl,
         },
       ];
       onChange(next);
-      setStatusMsg('Image verified (no humans) and added to your profile.');
+      setStatusMsg('Image verified (no humans detected) and added to your profile.');
     } catch (err) {
       setStatusMsg('');
       setError(err?.message || 'Upload failed. Please try again.');

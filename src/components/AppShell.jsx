@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Menu, X, Home, MessageSquare, Compass, Search, Shield, Settings, LogOut, User } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { useApp, isAdminEmail } from '../context/AppContext';
 import UnblurLogo from './UnblurLogo';
 
 const PRIMARY_NAV = [
@@ -17,6 +17,7 @@ export default function AppShell({ children }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useApp();
+  const isAdmin = Boolean(user.isAdmin || isAdminEmail(user.email));
 
   const handleLogout = async () => {
     await logout();
@@ -59,13 +60,21 @@ export default function AppShell({ children }) {
           </nav>
 
           <div className="hidden md:flex items-center gap-2">
-            {user.isAdmin && import.meta.env.DEV && (
-              <Link
-                to="/onboarding"
-                className="px-3.5 py-2 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold hover:bg-[#BFDBFE] transition-colors"
-              >
-                Onboarding
-              </Link>
+            {isAdmin && (
+              <>
+                <Link
+                  to="/admin"
+                  className="px-3.5 py-2 rounded-full bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#1E293B] transition-colors"
+                >
+                  Admin Panel
+                </Link>
+                <Link
+                  to="/onboarding"
+                  className="px-3.5 py-2 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold hover:bg-[#BFDBFE] transition-colors"
+                >
+                  Onboarding
+                </Link>
+              </>
             )}
             <Link
               to="/safety"
@@ -124,14 +133,23 @@ export default function AppShell({ children }) {
 
         {mobileOpen && (
           <nav aria-label="Mobile menu" className="md:hidden border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-1">
-            {user.isAdmin && import.meta.env.DEV && (
-              <Link
-                to="/onboarding"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 px-4 py-3 rounded-full text-sm font-medium text-[#1D4ED8] min-h-[44px]"
-              >
-                <span>Onboarding (Admin)</span>
-              </Link>
+            {isAdmin && (
+              <>
+                <Link
+                  to="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 px-4 py-3 rounded-full text-sm font-semibold bg-[#0F172A] text-white min-h-[44px]"
+                >
+                  <span>Admin Panel</span>
+                </Link>
+                <Link
+                  to="/onboarding"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 px-4 py-3 rounded-full text-sm font-medium text-[#1D4ED8] min-h-[44px]"
+                >
+                  <span>Onboarding (Admin)</span>
+                </Link>
+              </>
             )}
             <Link
               to="/safety"

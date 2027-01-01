@@ -1,21 +1,22 @@
 {
   "rules": {
     "users": {
+      ".read": "auth != null && auth.token.email === '25tec2cs089@vgu.ac.in'",
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
+        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')"
       }
     },
     "publicProfiles": {
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')"
       }
     },
     "blurredPhotos": {
       "$uid": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')"
       }
     },
     "userVerification": {
@@ -26,49 +27,49 @@
     },
     "blocks": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && (auth.uid === $uid || root.child('blocks').child(auth.uid).child($uid).exists())"
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
+        ".write": "auth != null && (auth.uid === $uid || root.child('blocks').child(auth.uid).child($uid).exists() || auth.token.email === '25tec2cs089@vgu.ac.in')"
       }
     },
     "connections": {
       "$pairKey": {
-        ".read": "auth != null && $pairKey.contains(auth.uid)",
-        ".write": "auth != null && $pairKey.contains(auth.uid)"
+        ".read": "auth != null && ($pairKey.contains(auth.uid) || auth.token.email === '25tec2cs089@vgu.ac.in')",
+        ".write": "auth != null && ($pairKey.contains(auth.uid) || auth.token.email === '25tec2cs089@vgu.ac.in')"
       }
     },
     "userConnections": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
         ".write": "auth != null"
       }
     },
     "chats": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted'",
-        ".write": "auth != null && $pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted'"
+        ".write": "auth != null && ($pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted' || auth.token.email === '25tec2cs089@vgu.ac.in')"
       }
     },
     "reveals": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid)",
-        ".write": "auth != null && $pairKey.contains(auth.uid)"
+        ".write": "auth != null && ($pairKey.contains(auth.uid) || auth.token.email === '25tec2cs089@vgu.ac.in')"
       }
     },
     "sparkConsent": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid)",
-        ".write": "auth != null && $pairKey.contains(auth.uid)"
+        ".write": "auth != null && ($pairKey.contains(auth.uid) || auth.token.email === '25tec2cs089@vgu.ac.in')"
       }
     },
     "reports": {
+      ".read": "auth != null && auth.token.email === '25tec2cs089@vgu.ac.in'",
       "$reportId": {
-        ".read": false,
         ".write": "auth != null"
       }
     },
     "deletionFeedback": {
+      ".read": "auth != null && auth.token.email === '25tec2cs089@vgu.ac.in'",
       "$feedbackId": {
-        ".read": false,
         ".write": "auth != null"
       }
     }

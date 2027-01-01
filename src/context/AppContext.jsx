@@ -38,6 +38,12 @@ function sanitizeForFirebase(value) {
   return clean;
 }
 
+export const ADMIN_EMAIL = '25tec2cs089@vgu.ac.in';
+
+export function isAdminEmail(email) {
+  return (email || '').trim().toLowerCase() === ADMIN_EMAIL;
+}
+
 export function getPairKey(uidA, uidB) {
   return [uidA, uidB].sort().join('_');
 }
@@ -55,6 +61,7 @@ export function AppProvider({ children }) {
   const [reports, setReports] = useState([]);
   const [dbError, setDbError] = useState('');
   const pendingAuthModeRef = useRef(null);
+  const deletingAccountRef = useRef(false);
 
   useEffect(() => {
     if (!auth) {
@@ -118,6 +125,7 @@ export function AppProvider({ children }) {
           name: savedUser.name || prev.name || firebaseUser.displayName || '',
           email: firebaseUser.email || '',
           photoURL: firebaseUser.photoURL || '',
+          isAdmin: Boolean(savedUser.isAdmin || isAdminEmail(firebaseUser.email)),
         }));
         setIsAuthenticated(true);
       } else {
@@ -230,6 +238,7 @@ export function AppProvider({ children }) {
   }, [isAuthenticated, user.id]);
 
   useEffect(() => {
+    if (deletingAccountRef.current) return;
     if (!profilesLoaded || !db || !auth?.currentUser || !user.onboardingComplete) return;
     const uid = auth.currentUser.uid;
     const existsInPublic = publicProfiles.some((p) => p.uid === uid);
@@ -344,6 +353,7 @@ export function AppProvider({ children }) {
           name: savedUser.name || prev.name || fbUser.displayName || '',
           email: fbUser.email || '',
           photoURL: fbUser.photoURL || '',
+          isAdmin: Boolean(savedUser.isAdmin || isAdminEmail(fbUser.email)),
         }));
         setIsAuthenticated(true);
       }
@@ -387,69 +397,95 @@ export function AppProvider({ children }) {
     setIsAuthenticated(false);
   };
 
+  const wipeUserDataFromDb = async (targetUid) => {
+    if (!db || !targetUid || targetUid === 'user-self') return;
+    const userConnsSnap = await get(ref(db, `userConnections/${targetUid}`)).catch(() => null);
+    const dbPairKeys = userConnsSnap?.exists() ? Object.keys(userConnsSnap.val() || {}) : [];
+    const extraPairs = targetUid === user.id ? Object.keys(connectionsMap) : [];
+    const pairKeys = Array.from(new Set([...dbPairKeys, ...extraPairs]));
+
+    await Promise.all(
+      pairKeys.flatMap((pairKey) => {
+        const parts = pairKey.split('_');
+        const otherUid = parts.find((p) => p && p !== targetUid);
+        return [
+          remove(ref(db, `connections/${pairKey}`)).catch(() => {}),
+          remove(ref(db, `chats/${pairKey}`)).catch(() => {}),
+          remove(ref(db, `reveals/${pairKey}`)).catch(() => {}),
+          remove(ref(db, `sparkConsent/${pairKey}`)).catch(() => {}),
+          otherUid ? remove(ref(db, `userConnections/${otherUid}/${pairKey}`)).catch(() => {}) : Promise.resolve(),
+        ];
+      })
+    );
+
+    await Promise.all([
+      remove(ref(db, `users/${targetUid}`)).catch(() => {}),
+      remove(ref(db, `publicProfiles/${targetUid}`)).catch(() => {}),
+      remove(ref(db, `blocks/${targetUid}`)).catch(() => {}),
+      remove(ref(db, `userConnections/${targetUid}`)).catch(() => {}),
+      remove(ref(db, `blurredPhotos/${targetUid}`)).catch(() => {}),
+    ]);
+  };
+
+  const adminRemoveUser = async (targetUid) => {
+    if (!user.isAdmin || !targetUid || targetUid === user.id) return;
+    await wipeUserDataFromDb(targetUid);
+    setPublicProfiles((prev) => prev.filter((p) => p.uid !== targetUid));
+  };
+
+  const adminCleanOrphanProfile = async (targetUid) => {
+    if (!user.isAdmin || !db || !targetUid) return;
+    await remove(ref(db, `publicProfiles/${targetUid}`));
+    setPublicProfiles((prev) => prev.filter((p) => p.uid !== targetUid));
+  };
+
   const deleteAccount = async () => {
     const currentUser = auth?.currentUser;
     const uid = currentUser?.uid || user.id;
-
-    if (db && uid && uid !== 'user-self') {
-      try {
-        const userConnsSnap = await get(ref(db, `userConnections/${uid}`)).catch(() => null);
-        const dbPairKeys = userConnsSnap?.exists() ? Object.keys(userConnsSnap.val() || {}) : [];
-        const pairKeys = Array.from(new Set([...dbPairKeys, ...Object.keys(connectionsMap)]));
-
-        await Promise.all(
-          pairKeys.flatMap((pairKey) => {
-            const parts = pairKey.split('_');
-            const otherUid = parts.find((p) => p && p !== uid);
-            return [
-              remove(ref(db, `connections/${pairKey}`)).catch(() => {}),
-              remove(ref(db, `chats/${pairKey}`)).catch(() => {}),
-              remove(ref(db, `reveals/${pairKey}`)).catch(() => {}),
-              remove(ref(db, `sparkConsent/${pairKey}`)).catch(() => {}),
-              otherUid ? remove(ref(db, `userConnections/${otherUid}/${pairKey}`)).catch(() => {}) : Promise.resolve(),
-            ];
-          })
-        );
-
-        await Promise.all([
-          remove(ref(db, `users/${uid}`)).catch(() => {}),
-          remove(ref(db, `publicProfiles/${uid}`)).catch(() => {}),
-          remove(ref(db, `blocks/${uid}`)).catch(() => {}),
-          remove(ref(db, `userConnections/${uid}`)).catch(() => {}),
-          remove(ref(db, `blurredPhotos/${uid}`)).catch(() => {}),
-        ]);
-      } catch (err) {
-        console.error('Failed to wipe database data on account deletion:', err);
-      }
-    }
-
-    if (currentUser) {
-      try {
-        await deleteUser(currentUser);
-      } catch (err) {
-        if (err?.code === 'auth/requires-recent-login' && googleProvider) {
-          await reauthenticateWithPopup(currentUser, googleProvider);
-          await deleteUser(currentUser);
-        } else {
-          throw err;
-        }
-      }
-    }
+    deletingAccountRef.current = true;
 
     try {
-      sessionStorage.removeItem('unblur_auth_mode');
-    } catch {
-      // Ignore storage errors
-    }
+      // Clear local user state first so self-heal never re-creates publicProfiles/{uid}
+      setUser(INITIAL_USER);
+      setPublicProfiles((prev) => prev.filter((p) => p.uid !== uid));
 
-    setUser(INITIAL_USER);
-    setPublicProfiles([]);
-    setConnectionsMap({});
-    setChatMessagesMap({});
-    setRevealsMap({});
-    setSparkConsentMap({});
-    setBlockedIds([]);
-    setIsAuthenticated(false);
+      if (db && uid && uid !== 'user-self') {
+        try {
+          await wipeUserDataFromDb(uid);
+        } catch (err) {
+          console.error('Failed to wipe database data on account deletion:', err);
+        }
+      }
+
+      if (currentUser) {
+        try {
+          await deleteUser(currentUser);
+        } catch (err) {
+          if (err?.code === 'auth/requires-recent-login' && googleProvider) {
+            await reauthenticateWithPopup(currentUser, googleProvider);
+            await deleteUser(currentUser);
+          } else {
+            throw err;
+          }
+        }
+      }
+
+      try {
+        sessionStorage.removeItem('unblur_auth_mode');
+      } catch {
+        // Ignore storage errors
+      }
+
+      setPublicProfiles([]);
+      setConnectionsMap({});
+      setChatMessagesMap({});
+      setRevealsMap({});
+      setSparkConsentMap({});
+      setBlockedIds([]);
+      setIsAuthenticated(false);
+    } finally {
+      deletingAccountRef.current = false;
+    }
   };
 
   const updateUser = async (rawUpdates) => {
@@ -754,6 +790,8 @@ export function AppProvider({ children }) {
         authLoading,
         signInWithGoogle,
         adminSkip,
+        adminRemoveUser,
+        adminCleanOrphanProfile,
         logout,
         deleteAccount,
         updateUser,

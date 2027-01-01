@@ -10,7 +10,7 @@ export default function AuthPage() {
   const [authMode, setAuthMode] = useState('login');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { user, isAuthenticated, authLoading, signInWithGoogle, adminSkip } = useApp();
+  const { user, isAuthenticated, authLoading, signInWithGoogle } = useApp();
   const navigate = useNavigate();
 
   const isInAppBrowser = /Instagram|FBAN|FBAV|Line\/|; wv\)/.test(navigator.userAgent);
@@ -38,12 +38,6 @@ export default function AuthPage() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleAdminSkip = () => {
-    if (!import.meta.env.DEV) return;
-    adminSkip();
-    navigate('/dashboard');
   };
 
   if (authLoading) {
@@ -174,16 +168,6 @@ export default function AuthPage() {
         </div>
 
         <p className="text-xs font-medium text-[#64748B]">18+ only</p>
-
-        {import.meta.env.DEV && (
-          <button
-            type="button"
-            onClick={handleAdminSkip}
-            className="text-xs font-semibold text-[#1D4ED8] hover:underline"
-          >
-            Admin Skip (Dev Only)
-          </button>
-        )}
       </motion.div>
 
       <footer className="flex items-center gap-5 text-xs text-[#64748B] relative z-10">
