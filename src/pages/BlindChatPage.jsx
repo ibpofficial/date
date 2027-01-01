@@ -177,11 +177,14 @@ export default function BlindChatPage() {
   const [customGrantMins, setCustomGrantMins] = useState('10');
   const [heartBurst, setHeartBurst] = useState({ msgId: null, key: 0 });
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [screenshotWarningPopup, setScreenshotWarningPopup] = useState(null);
   const moreMenuRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const screenshotAlertSentRef = useRef(false);
+  const seenScreenshotAlertsRef = useRef(new Set());
+  const mountedAtRef = useRef(0);
 
   const chat = chats.find((c) => c.id === id);
 
@@ -189,6 +192,26 @@ export default function BlindChatPage() {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  // Show an instant popup when the other user triggers a screenshot alert
+  useEffect(() => {
+    if (!mountedAtRef.current) mountedAtRef.current = Date.now();
+    if (!chat?.messages?.length) return;
+    for (const m of chat.messages) {
+      if (
+        m.sender === 'system' &&
+        m.systemType === 'screenshot_alert' &&
+        m.actorUid !== user.id &&
+        !seenScreenshotAlertsRef.current.has(m.id)
+      ) {
+        seenScreenshotAlertsRef.current.add(m.id);
+        const isFresh = Number(m.createdAt || 0) >= mountedAtRef.current - 120_000;
+        if (isFresh) {
+          setScreenshotWarningPopup({ id: m.id, text: m.text });
+        }
+      }
+    }
+  }, [chat?.messages, user.id]);
 
   useEffect(() => {
     if (!showMoreMenu) return undefined;
@@ -572,30 +595,6 @@ export default function BlindChatPage() {
         </div>
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
-          <label className="sr-only" htmlFor="disappear-select">Disappearing messages timer</label>
-          <div
-            title="Disappearing messages timer"
-            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium min-h-[40px] border transition-colors ${
-              chat.disappearAfterMs > 0
-                ? 'bg-amber-50 border-amber-200 text-amber-800'
-                : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569]'
-            }`}
-          >
-            <Timer className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
-            <select
-              id="disappear-select"
-              value={String(chat.disappearAfterMs || 0)}
-              onChange={(e) => setDisappearingMessages(chat.pairKey, Number(e.target.value)).catch(() => {})}
-              className="bg-transparent font-semibold focus:outline-none cursor-pointer"
-            >
-              {DISAPPEAR_OPTIONS.map((opt) => (
-                <option key={opt.ms} value={String(opt.ms)}>
-                  {opt.ms === 0 ? 'Timer: Off' : `Disappear: ${opt.label}`}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <button
             type="button"
             onClick={() => setSparkConsent(chat.pairKey, !chat.userConsentedSpark)}
@@ -627,16 +626,22 @@ export default function BlindChatPage() {
               onClick={() => setShowMoreMenu((v) => !v)}
               aria-label="Conversation options"
               aria-expanded={showMoreMenu}
-              title="Reveal, Block, or Report"
-              className="p-2 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors"
+              title="Reveal, Disappearing messages, Block, or Report"
+              className="relative p-2 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors"
             >
               <MoreVertical className="w-4 h-4" aria-hidden="true" />
+              {chat.disappearAfterMs > 0 && (
+                <span
+                  aria-label="Disappearing messages active"
+                  className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 border-2 border-white"
+                />
+              )}
             </button>
 
             {showMoreMenu && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-48 rounded-2xl bg-white border border-[#E2E8F0] shadow-xl py-1.5 z-40"
+                className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#E2E8F0] shadow-xl py-1.5 z-40"
               >
                 <Link
                   to={`/reveal/${chat.id}`}
@@ -649,6 +654,38 @@ export default function BlindChatPage() {
                   {chat.isRevealed ? <Unlock className="w-4 h-4" aria-hidden="true" /> : <Lock className="w-4 h-4" aria-hidden="true" />}
                   <span>{chat.isRevealed ? 'Revealed' : 'Reveal'}</span>
                 </Link>
+
+                <div className="my-1 border-t border-[#E2E8F0] px-3.5 py-2 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#475569]">
+                    <Timer className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Disappearing messages</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {DISAPPEAR_OPTIONS.map((opt) => {
+                      const active = Number(chat.disappearAfterMs || 0) === opt.ms;
+                      return (
+                        <button
+                          key={opt.ms}
+                          type="button"
+                          onClick={() => {
+                            setDisappearingMessages(chat.pairKey, opt.ms).catch(() => {});
+                            setShowMoreMenu(false);
+                          }}
+                          className={`px-2 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                            active
+                              ? 'bg-[#0F172A] text-white'
+                              : 'bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="my-1 border-t border-[#E2E8F0]" />
+
                 <button
                   type="button"
                   role="menuitem"
@@ -678,6 +715,53 @@ export default function BlindChatPage() {
           </div>
         </div>
       </header>
+
+      {screenshotWarningPopup && (
+        <div role="alertdialog" aria-modal="true" className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-red-200">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center flex-shrink-0">
+                <ShieldAlert className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h2 className="font-display text-lg font-semibold text-[#0F172A]">Screenshot Attempt Detected</h2>
+                <p className="text-xs text-[#475569] leading-relaxed">{screenshotWarningPopup.text}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              {chat.imageAccess?.myGrantToOther && Number(chat.imageAccess.myGrantToOther.expiresAt) > nowMs && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    revokeImageAccess(chat.pairKey);
+                    setScreenshotWarningPopup(null);
+                  }}
+                  className="px-3.5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
+                >
+                  Revoke Photo Access
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setScreenshotWarningPopup(null);
+                  setShowReportModal(true);
+                }}
+                className="px-3.5 py-2 rounded-full border border-[#E2E8F0] text-xs font-medium text-[#475569] hover:bg-[#F8FAFC]"
+              >
+                Report
+              </button>
+              <button
+                type="button"
+                onClick={() => setScreenshotWarningPopup(null)}
+                className="px-4 py-2 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showReportModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1497,21 +1581,21 @@ export default function BlindChatPage() {
           </div>
         )}
 
-        <div className="max-w-4xl mx-auto flex items-end gap-2">
+        <div className="w-full flex items-end gap-1.5 rounded-3xl bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-1.5 focus-within:border-[#0F172A] transition-colors">
           <button
             type="button"
             onClick={() => setShowEmojiPicker((v) => !v)}
             aria-label="Toggle emoji picker"
             title="All emojis & text vibes"
-            className={`p-2.5 rounded-full border min-w-[44px] min-h-[44px] flex items-center justify-center flex-shrink-0 transition-colors ${
+            className={`p-2 rounded-full min-w-[38px] min-h-[38px] flex items-center justify-center flex-shrink-0 transition-colors ${
               showEmojiPicker
-                ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                : 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
+                ? 'bg-[#0F172A] text-white'
+                : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#E2E8F0]/60'
             }`}
           >
             <Smile className="w-5 h-5" aria-hidden="true" />
           </button>
-          <label htmlFor="chat-input" className="sr-only">Write a message</label>
+          <label htmlFor="chat-input" className="sr-only">Express</label>
           <textarea
             ref={inputRef}
             id="chat-input"
@@ -1532,21 +1616,21 @@ export default function BlindChatPage() {
                 handleSend(e);
               }
             }}
-            placeholder="Write a thoughtful reply or type :heart: ..."
-            className="flex-1 px-4 py-2.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] min-h-[44px] max-h-28 resize-none"
+            placeholder="Express"
+            className="flex-1 bg-transparent px-2 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] min-h-[38px] max-h-28 resize-none focus:outline-none"
           />
           <button
             type="submit"
             disabled={sending || !draft.trim()}
             aria-label="Send message"
-            className="px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 text-white font-medium text-sm min-w-[44px] min-h-[44px] flex items-center justify-center gap-2 transition-colors flex-shrink-0"
+            className="p-2 sm:px-4 sm:py-2 rounded-full bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-40 text-white font-medium text-sm min-w-[38px] min-h-[38px] flex items-center justify-center gap-1.5 transition-colors flex-shrink-0"
           >
             <Send className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">Send</span>
           </button>
         </div>
         {draft.length > 800 && (
-          <p className="max-w-4xl mx-auto mt-1 text-right text-[11px] text-[#64748B]">
+          <p className="w-full mt-1 text-right text-[11px] text-[#64748B]">
             {draft.length}/1000
           </p>
         )}
