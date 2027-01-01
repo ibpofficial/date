@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ShieldCheck, Upload, Camera, CheckCircle2, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { auth } from '../firebase';
+import PhotoManager from '../components/PhotoManager';
 import {
   FridaySceneScreen,
   SocialBatteryScreen,
@@ -61,7 +62,7 @@ export default function OnboardingPage() {
   const [style, setStyle] = useState(user.looks?.style || 'Minimalist & Clean');
   const [lookDescription, setLookDescription] = useState(user.looks?.lookDescription || '');
   const [idFile, setIdFile] = useState(null);
-  const [extraPhotos, setExtraPhotos] = useState([]);
+  const [photos, setPhotos] = useState(user.photos || []);
   const [selfieFile, setSelfieFile] = useState(null);
   const [verifyingFace, setVerifyingFace] = useState(false);
   const [faceStatus, setFaceStatus] = useState(null);
@@ -181,7 +182,8 @@ export default function OnboardingPage() {
         style,
         lookDescription: lookDescription.trim(),
       },
-      profilePhotosCount: (idFile ? 1 : 0) + extraPhotos.length,
+      photos,
+      profilePhotosCount: photos.length,
       verificationLevel: faceStatus?.verified ? 'Level 2 — Photo matched' : 'Level 1 — Registered',
       psychologyProfile: payload,
     });
@@ -418,13 +420,13 @@ export default function OnboardingPage() {
                     </label>
                   </div>
 
-                  <label className="flex items-center justify-between px-3 py-2.5 rounded-xl border border-dashed border-slate-300 bg-white/70 cursor-pointer">
-                    <span className="text-[11px] font-medium text-slate-700">
-                      {extraPhotos.length > 0 ? `${extraPhotos.length} extra profile photo(s) added` : 'Add extra profile photos (onboarding only)'}
-                    </span>
-                    <span className="text-[11px] font-semibold text-blue-700">Choose</span>
-                    <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => setExtraPhotos(Array.from(e.target.files || []).slice(0, 3))} />
-                  </label>
+                  <PhotoManager
+                    photos={photos}
+                    onChange={(next) => {
+                      setPhotos(next);
+                      updateUser({ photos: next, profilePhotosCount: next.length });
+                    }}
+                  />
 
                   <button type="button" disabled={verifyingFace} onClick={handleVerifyFace} className="w-full py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-900 min-h-[42px]">
                     {verifyingFace ? 'Verifying...' : 'Verify Face Match'}

@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UnblurLogo from '../components/UnblurLogo';
+import AmbientHeartsBg from '../components/AmbientHeartsBg';
 
 export default function AuthPage() {
   const [error, setError] = useState('');
@@ -47,14 +49,20 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="h-[100dvh] w-full overflow-hidden bg-[#F8FAFC] text-[#0F172A] flex flex-col items-center justify-between px-6 py-8">
+    <main className="h-[100dvh] w-full overflow-hidden bg-[#F8FAFC] text-[#0F172A] flex flex-col items-center justify-between px-6 py-8 relative">
+      <AmbientHeartsBg />
       <div />
 
-      <div className="w-full max-w-[340px] flex flex-col items-center text-center space-y-6">
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: 'easeOut' }}
+        className="w-full max-w-[340px] flex flex-col items-center text-center space-y-6 relative z-10"
+      >
         <UnblurLogo size={40} />
 
-        <p className="text-sm text-[#475569]">
-          Meet the person before the picture.
+        <p className="text-sm font-medium text-[#475569] leading-snug">
+          20&apos;s mai 90&apos;s walla pyaar, smile — karke to dekho.
         </p>
 
         {isInAppBrowser && (
@@ -69,8 +77,9 @@ export default function AuthPage() {
           </p>
         )}
 
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.98 }}
           disabled={loading}
           onClick={handleGoogleAuth}
           className="w-full py-3 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 text-white font-medium text-sm min-h-[48px] flex items-center justify-center gap-3 transition-colors shadow-sm"
@@ -93,7 +102,7 @@ export default function AuthPage() {
               <span>Continue with Google</span>
             </>
           )}
-        </button>
+        </motion.button>
 
         <p className="text-xs font-medium text-[#64748B]">18+ only</p>
 
@@ -106,9 +115,9 @@ export default function AuthPage() {
             Admin Skip (Dev Only)
           </button>
         )}
-      </div>
+      </motion.div>
 
-      <footer className="flex items-center gap-5 text-xs text-[#64748B]">
+      <footer className="flex items-center gap-5 text-xs text-[#64748B] relative z-10">
         <Link to="/safety" className="hover:text-[#0F172A] py-2">
           Safety
         </Link>

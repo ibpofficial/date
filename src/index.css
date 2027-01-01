@@ -212,10 +212,19 @@ MIT License, Copyright (c) PriyanshuGupta28 (Priyanshu Gupta)
 
 @keyframes ub-float {
   0%, 100% {
-    transform: translateY(0px) rotate(0deg);
+    transform: translateY(0px) rotate(0deg) scale(1);
   }
   50% {
-    transform: translateY(-18px) rotate(6deg);
+    transform: translateY(-22px) rotate(8deg) scale(1.06);
+  }
+}
+
+@keyframes ub-drift {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate(24px, -18px) scale(1.08);
   }
 }
 
@@ -223,6 +232,10 @@ MIT License, Copyright (c) PriyanshuGupta28 (Priyanshu Gupta)
   animation-name: ub-float;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
+}
+
+.ub-drift-slow {
+  animation: ub-drift 16s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

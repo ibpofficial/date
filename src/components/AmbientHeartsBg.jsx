@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 
 const HEARTS = [
-  { left: '6%', top: '18%', size: 24, delay: '0s', duration: '15s', color: '#FB7185', opacity: 0.28 },
-  { left: '18%', top: '76%', size: 20, delay: '2s', duration: '19s', color: '#60A5FA', opacity: 0.28 },
-  { left: '48%', top: '12%', size: 18, delay: '4s', duration: '17s', color: '#F472B6', opacity: 0.24 },
-  { left: '76%', top: '70%', size: 26, delay: '1s', duration: '21s', color: '#FB7185', opacity: 0.24 },
-  { left: '88%', top: '22%', size: 22, delay: '3s', duration: '16s', color: '#60A5FA', opacity: 0.28 },
-  { left: '92%', top: '82%', size: 18, delay: '5s', duration: '18s', color: '#F472B6', opacity: 0.24 },
+  { left: '6%', top: '16%', size: 26, delay: '0s', duration: '14s', color: '#FB7185', opacity: 0.3 },
+  { left: '16%', top: '74%', size: 22, delay: '1.5s', duration: '18s', color: '#60A5FA', opacity: 0.3 },
+  { left: '28%', top: '26%', size: 18, delay: '3s', duration: '16s', color: '#F472B6', opacity: 0.25 },
+  { left: '48%', top: '10%', size: 20, delay: '2s', duration: '15s', color: '#FB7185', opacity: 0.26 },
+  { left: '68%', top: '22%', size: 24, delay: '4s', duration: '19s', color: '#60A5FA', opacity: 0.28 },
+  { left: '78%', top: '72%', size: 28, delay: '0.8s', duration: '20s', color: '#FB7185', opacity: 0.28 },
+  { left: '88%', top: '18%', size: 22, delay: '2.5s', duration: '16s', color: '#F472B6', opacity: 0.28 },
+  { left: '92%', top: '80%', size: 20, delay: '3.8s', duration: '17s', color: '#60A5FA', opacity: 0.26 },
+  { left: '38%', top: '82%', size: 22, delay: '1.2s', duration: '19s', color: '#F472B6', opacity: 0.24 },
 ];
 
 export default function AmbientHeartsBg() {
@@ -29,11 +32,23 @@ export default function AmbientHeartsBg() {
     };
   }, []);
 
+  const playState = isVisible ? 'running' : 'paused';
+
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 overflow-hidden z-0 select-none"
     >
+      {/* Subtle animated ambient aura */}
+      <div
+        className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-rose-200/30 blur-3xl ub-drift-slow"
+        style={{ animationPlayState: playState }}
+      />
+      <div
+        className="absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-blue-200/30 blur-3xl ub-drift-slow"
+        style={{ animationDelay: '4s', animationPlayState: playState }}
+      />
+
       {HEARTS.map((h, i) => (
         <svg
           key={i}
@@ -47,7 +62,7 @@ export default function AmbientHeartsBg() {
             opacity: h.opacity,
             animationDelay: h.delay,
             animationDuration: h.duration,
-            animationPlayState: isVisible ? 'running' : 'paused',
+            animationPlayState: playState,
           }}
         >
           <path

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, Lock, Edit3, Eye, EyeOff } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import PhotoManager from '../components/PhotoManager';
 import { useApp } from '../context/AppContext';
 import { formatProfileSections } from '../utils/profileFormatters';
 
@@ -111,6 +112,10 @@ export default function ProfilePage() {
 
         {editingAbout && !previewMode && (
           <form onSubmit={handleSaveAbout} className="card-elevated rounded-xl p-5 space-y-4">
+            <PhotoManager
+              photos={user.photos || []}
+              onChange={(nextPhotos) => updateUser({ photos: nextPhotos, profilePhotosCount: nextPhotos.length })}
+            />
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="p-city" className="block text-xs font-medium text-[#475569] mb-1">Approximate City</label>

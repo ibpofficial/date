@@ -1,32 +1,77 @@
 import { Link } from 'react-router-dom';
-import { Lock, Unlock, MessageSquare } from 'lucide-react';
+import { Lock, Unlock, MessageSquare, Check, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
 
 export default function DmsPage() {
-  const { chats } = useApp();
+  const { chats, pendingIncoming, acceptConnection, unmatchConnection } = useApp();
 
   return (
     <AppShell>
-      <div className="space-y-6">
+      <div className="space-y-8">
         <div className="border-b border-[#E2E8F0] pb-4 flex items-center justify-between">
           <div>
             <h1 className="font-display text-3xl font-semibold text-[#0F172A]">Direct Messages</h1>
-            <p className="text-sm text-[#475569]">Your active blind conversations</p>
+            <p className="text-sm text-[#475569]">Connection requests and live conversations</p>
           </div>
           <Link
             to="/explore"
-            className="px-4 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px] flex items-center"
+            className="px-4 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px] flex items-center"
           >
-            New Match
+            Discover
           </Link>
         </div>
 
+        {/* Incoming Connection Requests */}
+        {pendingIncoming.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8]">
+              Connection Requests ({pendingIncoming.length})
+            </h2>
+            <div className="space-y-2.5">
+              {pendingIncoming.map((req) => (
+                <div
+                  key={req.pairKey}
+                  className="card-elevated rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div>
+                    <Link to={`/profile/${req.fromUid}`} className="font-display text-lg font-semibold text-[#0F172A] hover:underline">
+                      {req.codename}, {req.age}
+                    </Link>
+                    <p className="text-xs text-[#64748B]">{req.city || 'Nearby'}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => acceptConnection(req.pairKey)}
+                      className="px-4 py-2 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-medium inline-flex items-center gap-1.5 min-h-[40px]"
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Accept</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => unmatchConnection(req.pairKey)}
+                      className="px-4 py-2 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-xs font-medium text-[#475569] inline-flex items-center gap-1.5 min-h-[40px]"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Decline</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Active Accepted Chats */}
         {chats.length === 0 ? (
           <div className="card-elevated rounded-xl p-10 text-center space-y-3">
             <MessageSquare className="w-8 h-8 text-[#64748B] mx-auto" aria-hidden="true" />
-            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">No DMs yet</h2>
-            <p className="text-sm text-[#475569]">Head to Explore to start a blind conversation.</p>
+            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">No active DMs yet</h2>
+            <p className="text-sm text-[#475569] max-w-md mx-auto">
+              Send a connection request from Discover or Explore. Once accepted, your live private chat opens here.
+            </p>
           </div>
         ) : (
           <div className="bg-white border border-[#E2E8F0] rounded-xl divide-y divide-[#E2E8F0] overflow-hidden shadow-[0_4px_12px_rgba(0,0,0,0.05)]">
@@ -40,37 +85,19 @@ export default function DmsPage() {
                 >
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div
-                        className="w-12 h-12 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-semibold"
-                        style={{
-                          backgroundColor: chat.isRevealed ? '#0F172A' : '#F1F5F9',
-                          color: chat.isRevealed ? '#FFFFFF' : '#0F172A',
-                        }}
-                      >
-                        {chat.isRevealed ? chat.avatarInitials : '#'}
+                      <div className="w-12 h-12 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-semibold bg-[#F1F5F9] text-[#0F172A]">
+                        {chat.isRevealed ? <Unlock className="w-4 h-4 text-[#166534]" /> : <Lock className="w-4 h-4 text-[#64748B]" />}
                       </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h2 className="font-display text-lg sm:text-xl font-semibold text-[#0F172A] truncate">
-                            {chat.isRevealed ? `${chat.realName}, ${chat.age}` : `${chat.codename}, ${chat.age}`}
-                          </h2>
-                          {chat.isRevealed ? (
-                            <Unlock className="w-3.5 h-3.5 text-[#166534] flex-shrink-0" aria-hidden="true" />
-                          ) : (
-                            <Lock className="w-3.5 h-3.5 text-[#64748B] flex-shrink-0" aria-hidden="true" />
-                          )}
-                        </div>
+                        <h2 className="font-display text-lg sm:text-xl font-semibold text-[#0F172A] truncate">
+                          {chat.codename}{chat.age ? `, ${chat.age}` : ''}
+                        </h2>
                         <p className="text-sm text-[#475569] truncate">
-                          {lastMsg ? lastMsg.text : chat.compatibilityNote}
+                          {lastMsg ? lastMsg.text : 'Say hello to start your conversation'}
                         </p>
                       </div>
                     </div>
-                    <div className="text-right flex-shrink-0 space-y-1">
-                      <span className="block text-xs text-[#64748B]">{chat.lastActive}</span>
-                      <span className="inline-block px-2 py-0.5 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-xs font-medium">
-                        {chat.revealProgress}%
-                      </span>
-                    </div>
+                    <span className="text-xs text-[#64748B] flex-shrink-0">{chat.lastActive}</span>
                   </div>
                 </Link>
               );

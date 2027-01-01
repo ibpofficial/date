@@ -6,11 +6,15 @@ import {
   getRedirectResult,
   signOut,
 } from 'firebase/auth';
-import { get, onValue, ref, set, update } from 'firebase/database';
+import { get, onValue, push, ref, remove, set, update } from 'firebase/database';
 import { auth, db, googleProvider } from '../firebase';
 import { INITIAL_USER } from '../data/demoData';
 
 const AppContext = createContext(null);
+
+export function getPairKey(uidA, uidB) {
+  return [uidA, uidB].sort().join('_');
+}
 
 function matchesGender(interestedIn, targetGender) {
   if (!interestedIn || interestedIn === 'Everyone') return true;
@@ -24,7 +28,9 @@ export function AppProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const [publicProfiles, setPublicProfiles] = useState([]);
-  const [chats, setChats] = useState([]);
+  const [connectionsMap, setConnectionsMap] = useState({});
+  const [chatMessagesMap, setChatMessagesMap] = useState({});
+  const [revealsMap, setRevealsMap] = useState({});
   const [blockedIds, setBlockedIds] = useState([]);
   const [reports, setReports] = useState([]);
 
@@ -46,7 +52,7 @@ export function AppProvider({ children }) {
             }
           }
         } catch {
-          // Ignore DB read error on initial sign-in
+          // Ignore DB read error
         }
 
         setUser((prev) => ({
@@ -67,30 +73,70 @@ export function AppProvider({ children }) {
     return () => unsubscribe();
   }, []);
 
-  // Live subscription to publicProfiles when signed in
+  // Live subscription to publicProfiles, blocks, and connections when signed in
   useEffect(() => {
-    if (!isAuthenticated || !db) {
+    if (!isAuthenticated || !db || !user.id || user.id === 'user-self') {
       setPublicProfiles([]);
+      setBlockedIds([]);
+      setConnectionsMap({});
       return;
     }
-    const profilesRef = ref(db, 'publicProfiles');
-    const unsub = onValue(
-      profilesRef,
-      (snap) => {
-        const val = snap.val() || {};
-        const list = Object.entries(val).map(([uid, data]) => ({
-          uid,
-          id: uid,
-          ...data,
-        }));
-        setPublicProfiles(list);
-      },
-      () => {
-        setPublicProfiles([]);
+
+    const unsubProfiles = onValue(ref(db, 'publicProfiles'), (snap) => {
+      const val = snap.val() || {};
+      setPublicProfiles(Object.entries(val).map(([uid, data]) => ({ uid, id: uid, ...data })));
+    });
+
+    const unsubBlocks = onValue(ref(db, `blocks/${user.id}`), (snap) => {
+      const val = snap.val() || {};
+      setBlockedIds(Object.keys(val).filter((k) => val[k] === true));
+    });
+
+    const unsubConns = onValue(ref(db, 'connections'), (snap) => {
+      const val = snap.val() || {};
+      const mine = {};
+      for (const [pairKey, conn] of Object.entries(val)) {
+        if (pairKey.includes(user.id) && conn?.status !== 'unmatched') {
+          mine[pairKey] = conn;
+        }
       }
-    );
-    return () => unsub();
-  }, [isAuthenticated]);
+      setConnectionsMap(mine);
+    });
+
+    return () => {
+      unsubProfiles();
+      unsubBlocks();
+      unsubConns();
+    };
+  }, [isAuthenticated, user.id]);
+
+  // Live subscriptions for accepted chats & reveals
+  useEffect(() => {
+    if (!db || !user.id) return;
+    const unsubs = [];
+
+    Object.entries(connectionsMap).forEach(([pairKey, conn]) => {
+      if (conn.status !== 'accepted') return;
+
+      const unsubMsg = onValue(ref(db, `chats/${pairKey}/messages`), (snap) => {
+        const val = snap.val() || {};
+        const msgs = Object.entries(val)
+          .map(([id, m]) => ({ id, ...m }))
+          .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        setChatMessagesMap((prev) => ({ ...prev, [pairKey]: msgs }));
+      });
+      unsubs.push(unsubMsg);
+
+      const unsubRev = onValue(ref(db, `reveals/${pairKey}`), (snap) => {
+        setRevealsMap((prev) => ({ ...prev, [pairKey]: snap.val() || {} }));
+      });
+      unsubs.push(unsubRev);
+    });
+
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [connectionsMap, user.id]);
 
   const signInWithGoogle = async () => {
     try {
@@ -129,6 +175,7 @@ export function AppProvider({ children }) {
     }
     setUser(INITIAL_USER);
     setPublicProfiles([]);
+    setConnectionsMap({});
     setIsAuthenticated(false);
   };
 
@@ -137,12 +184,20 @@ export function AppProvider({ children }) {
     if (db && auth?.currentUser) {
       try {
         await update(ref(db, `users/${auth.currentUser.uid}`), updates);
-        if (updates.hiddenSections || updates.bio !== undefined || updates.city !== undefined || updates.pronouns !== undefined) {
+        if (
+          updates.hiddenSections ||
+          updates.bio !== undefined ||
+          updates.city !== undefined ||
+          updates.pronouns !== undefined ||
+          updates.showLastOnline !== undefined ||
+          updates.hideFromExplore !== undefined
+        ) {
           const publicPatch = {};
           if (updates.hiddenSections) publicPatch.hiddenSections = updates.hiddenSections;
           if (updates.bio !== undefined) publicPatch.bio = updates.bio;
           if (updates.city !== undefined) publicPatch.city = updates.city;
           if (updates.pronouns !== undefined) publicPatch.pronouns = updates.pronouns;
+          if (updates.hideFromExplore !== undefined) publicPatch.hideFromExplore = updates.hideFromExplore;
           await update(ref(db, `publicProfiles/${auth.currentUser.uid}`), publicPatch);
         }
       } catch {
@@ -188,6 +243,7 @@ export function AppProvider({ children }) {
         pronouns: finalData.pronouns || user.pronouns || '',
         bio: finalData.bio || user.bio || '',
         looks: finalData.looks || user.looks || {},
+        photoIds: (finalData.photos || user.photos || []).map((p) => p.photoId).filter(Boolean),
         psychologyProfile: finalData.psychologyProfile || user.psychologyProfile || {},
         hiddenSections: user.hiddenSections || {
           about: false,
@@ -202,13 +258,12 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Bidirectional match filter: excludes self, blocked users, and checks gender + interestedIn + ageRange both ways
   const discoverableProfiles = useMemo(() => {
     const myAge = Number(user.age) || 25;
     const [myMinAge, myMaxAge] = user.preferences?.ageRange || [18, 99];
 
     return publicProfiles.filter((p) => {
-      if (p.uid === user.id || blockedIds.includes(p.uid)) return false;
+      if (p.uid === user.id || blockedIds.includes(p.uid) || p.hideFromExplore) return false;
       if (!matchesGender(user.interestedIn, p.gender)) return false;
       if (!matchesGender(p.interestedIn, user.gender)) return false;
 
@@ -221,63 +276,143 @@ export function AppProvider({ children }) {
     });
   }, [publicProfiles, user.id, user.age, user.gender, user.interestedIn, user.preferences?.ageRange, blockedIds]);
 
-  const sendMessage = (chatId, text) => {
+  const sendConnectionRequest = async (targetProfile) => {
+    if (!db || !user.id) return null;
+    const targetUid = targetProfile.uid || targetProfile.id;
+    const pairKey = getPairKey(user.id, targetUid);
+    await set(ref(db, `connections/${pairKey}`), {
+      pairKey,
+      status: 'pending',
+      fromUid: user.id,
+      toUid: targetUid,
+      users: { [user.id]: true, [targetUid]: true },
+      createdAt: Date.now(),
+    });
+    return pairKey;
+  };
+
+  const acceptConnection = async (pairKey) => {
+    if (!db) return;
+    await update(ref(db, `connections/${pairKey}`), { status: 'accepted', acceptedAt: Date.now() });
+  };
+
+  const unmatchConnection = async (pairKey) => {
+    if (!db) return;
+    await update(ref(db, `connections/${pairKey}`), { status: 'unmatched' });
+  };
+
+  const sendMessage = async (pairKey, text) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed || !db || !user.id) return;
     const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setChats((prev) =>
-      prev.map((chat) =>
-        chat.id === chatId
-          ? {
-              ...chat,
-              messagesSent: (chat.messagesSent || 0) + 1,
-              lastActive: 'Just now',
-              messages: [...(chat.messages || []), { id: `m-${Date.now()}`, sender: 'self', text: trimmed, timestamp }],
-            }
-          : chat
-      )
-    );
+    await push(ref(db, `chats/${pairKey}/messages`), {
+      senderUid: user.id,
+      sender: 'self',
+      text: trimmed,
+      timestamp,
+      createdAt: Date.now(),
+    });
   };
 
-  const addSparkMessage = (chatId, text) => {
+  const addSparkMessage = async (pairKey, text) => {
+    if (!db) return;
     const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    setChats((prev) =>
-      prev.map((chat) =>
-        chat.id === chatId
-          ? {
-              ...chat,
-              messages: [...(chat.messages || []), { id: `spark-${Date.now()}`, sender: 'spark', text, timestamp }],
-            }
-          : chat
-      )
-    );
+    await push(ref(db, `chats/${pairKey}/messages`), {
+      senderUid: 'spark',
+      sender: 'spark',
+      text,
+      timestamp,
+      createdAt: Date.now(),
+    });
   };
 
-  const consentToReveal = (chatId) => {
-    setChats((prev) =>
-      prev.map((chat) =>
-        chat.id === chatId
-          ? { ...chat, userConsentedReveal: true, isRevealed: Boolean(chat.matchConsentedReveal) }
-          : chat
-      )
-    );
+  const setRevealConsent = async (pairKey, value) => {
+    if (!db || !user.id) return;
+    await update(ref(db, `reveals/${pairKey}`), { [user.id]: Boolean(value) });
   };
 
-  const toggleLike = (chatId) => {
-    setChats((prev) =>
-      prev.map((chat) => (chat.id === chatId ? { ...chat, liked: !chat.liked } : chat))
-    );
+  const blockUser = async (targetUid) => {
+    setBlockedIds((prev) => [...new Set([...prev, targetUid])]);
+    if (db && user.id) {
+      await set(ref(db, `blocks/${user.id}/${targetUid}`), true);
+      await set(ref(db, `blocks/${targetUid}/${user.id}`), true);
+      const pairKey = getPairKey(user.id, targetUid);
+      if (connectionsMap[pairKey]) {
+        await update(ref(db, `connections/${pairKey}`), { status: 'unmatched' });
+      }
+    }
   };
 
-  const blockChat = (chatId) => {
-    setBlockedIds((prev) => [...prev, chatId]);
+  const unblockUser = async (targetUid) => {
+    setBlockedIds((prev) => prev.filter((id) => id !== targetUid));
+    if (db && user.id) {
+      await remove(ref(db, `blocks/${user.id}/${targetUid}`));
+    }
   };
 
-  const submitReport = (report) => {
-    setReports((prev) => [{ id: `rep-${Date.now()}`, createdAt: 'Just now', ...report }, ...prev]);
+  const submitReport = async (report) => {
+    const entry = {
+      id: `rep-${Date.now()}`,
+      reporterUid: user.id,
+      createdAt: Date.now(),
+      ...report,
+    };
+    setReports((prev) => [entry, ...prev]);
+    if (db) {
+      await push(ref(db, 'reports'), entry);
+    }
   };
 
-  const visibleChats = chats.filter((c) => !blockedIds.includes(c.id));
+  // Build normalized chats array from accepted connections
+  const chats = useMemo(() => {
+    return Object.entries(connectionsMap)
+      .filter(([, conn]) => conn.status === 'accepted')
+      .map(([pairKey, conn]) => {
+        const otherUid = conn.fromUid === user.id ? conn.toUid : conn.fromUid;
+        if (blockedIds.includes(otherUid)) return null;
+        const otherProfile = publicProfiles.find((p) => p.uid === otherUid) || {};
+        const msgs = (chatMessagesMap[pairKey] || []).map((m) => ({
+          ...m,
+          sender: m.senderUid === 'spark' ? 'spark' : m.senderUid === user.id ? 'self' : 'match',
+        }));
+        const rev = revealsMap[pairKey] || {};
+        const userConsented = Boolean(rev[user.id]);
+        const matchConsented = Boolean(rev[otherUid]);
+        return {
+          id: pairKey,
+          pairKey,
+          otherUid,
+          codename: otherProfile.codename || 'Match',
+          age: otherProfile.age || '',
+          city: otherProfile.city || '',
+          photoIds: otherProfile.photoIds || [],
+          sharedInterests: [],
+          compatibilityNote: 'Private blind conversation',
+          messages: msgs,
+          userConsentedReveal: userConsented,
+          matchConsentedReveal: matchConsented,
+          isRevealed: userConsented && matchConsented,
+          lastActive: otherProfile.lastActive || 'recently',
+        };
+      })
+      .filter(Boolean);
+  }, [connectionsMap, publicProfiles, chatMessagesMap, revealsMap, user.id, blockedIds]);
+
+  const pendingIncoming = useMemo(() => {
+    return Object.entries(connectionsMap)
+      .filter(([, conn]) => conn.status === 'pending' && conn.toUid === user.id)
+      .map(([pairKey, conn]) => {
+        const fromProfile = publicProfiles.find((p) => p.uid === conn.fromUid) || {};
+        return {
+          pairKey,
+          fromUid: conn.fromUid,
+          codename: fromProfile.codename || 'Member',
+          age: fromProfile.age || '',
+          city: fromProfile.city || '',
+        };
+      })
+      .filter((r) => !blockedIds.includes(r.fromUid));
+  }, [connectionsMap, publicProfiles, user.id, blockedIds]);
 
   return (
     <AppContext.Provider
@@ -292,12 +427,19 @@ export function AppProvider({ children }) {
         saveOnboardingStep,
         finishOnboarding,
         discoverableProfiles,
-        chats: visibleChats,
+        connectionsMap,
+        pendingIncoming,
+        sendConnectionRequest,
+        acceptConnection,
+        unmatchConnection,
+        chats,
         sendMessage,
         addSparkMessage,
-        toggleLike,
-        consentToReveal,
-        blockChat,
+        setRevealConsent,
+        blockedIds,
+        blockUser,
+        unblockUser,
+        blockChat: blockUser,
         reports,
         submitReport,
       }}

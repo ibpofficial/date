@@ -21,7 +21,31 @@
     "blocks": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && (auth.uid === $uid || root.child('blocks').child(auth.uid).child($uid).exists())"
+      }
+    },
+    "connections": {
+      "$pairKey": {
+        ".read": "auth != null && $pairKey.contains(auth.uid)",
+        ".write": "auth != null && $pairKey.contains(auth.uid)"
+      }
+    },
+    "chats": {
+      "$pairKey": {
+        ".read": "auth != null && $pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted'",
+        ".write": "auth != null && $pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted'"
+      }
+    },
+    "reveals": {
+      "$pairKey": {
+        ".read": "auth != null && $pairKey.contains(auth.uid)",
+        ".write": "auth != null && $pairKey.contains(auth.uid)"
+      }
+    },
+    "reports": {
+      "$reportId": {
+        ".read": false,
+        ".write": "auth != null"
       }
     }
   }

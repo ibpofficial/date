@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Lock, Clock, ShieldCheck, Sparkles, Check, Users } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import AmbientHeartsBg from '../components/AmbientHeartsBg';
@@ -79,11 +80,15 @@ export default function DashboardPage() {
             </div>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {discoverableProfiles.map((profile) => {
+              {discoverableProfiles.map((profile, idx) => {
                 const archetype = profile.psychologyProfile?.archetype || 'New Member';
                 return (
-                  <article
+                  <motion.article
                     key={profile.uid}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.25, delay: idx * 0.05 }}
+                    whileHover={{ y: -3 }}
                     className="card-elevated rounded-xl overflow-hidden flex flex-col justify-between transition-shadow hover:shadow-md"
                   >
                     <div className="relative h-36 bg-[#F1F5F9] border-b border-[#E2E8F0] flex items-center justify-center">
@@ -121,7 +126,7 @@ export default function DashboardPage() {
                         View Details
                       </Link>
                     </div>
-                  </article>
+                  </motion.article>
                 );
               })}
             </div>

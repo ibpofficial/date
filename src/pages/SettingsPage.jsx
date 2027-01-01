@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, User, Sliders, Bell, Lock, LogOut, Download } from 'lucide-react';
+import { ShieldCheck, User, Sliders, Bell, Lock, LogOut, Download, Ban } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 
 export default function SettingsPage() {
-  const { user, updateUser, logout } = useApp();
+  const { user, updateUser, logout, blockedIds, unblockUser } = useApp();
   const { isInstalled, showInstructions, triggerInstall } = usePwaInstall();
   const navigate = useNavigate();
 
@@ -15,26 +15,32 @@ export default function SettingsPage() {
   const [pronouns, setPronouns] = useState(user.pronouns || '');
   const [bio, setBio] = useState(user.bio || '');
   const [interestedIn, setInterestedIn] = useState(user.interestedIn || 'Women');
+  const [minAge, setMinAge] = useState(user.preferences?.ageRange?.[0] || 21);
+  const [maxAge, setMaxAge] = useState(user.preferences?.ageRange?.[1] || 35);
   const [lookingFor, setLookingFor] = useState(user.preferences.lookingFor);
   const [strictness, setStrictness] = useState(user.preferences.blindModeStrictness);
   const [maxDistance, setMaxDistance] = useState(user.preferences.maxDistanceKm || 25);
   const [isPaused, setIsPaused] = useState(user.isPaused);
+  const [hideFromExplore, setHideFromExplore] = useState(Boolean(user.hideFromExplore));
+  const [showLastOnline, setShowLastOnline] = useState(user.showLastOnline !== false);
   const [verifiedOnly, setVerifiedOnly] = useState(true);
-  const [hideFromSearch, setHideFromSearch] = useState(false);
   const [notifications, setNotifications] = useState(user.notifications);
   const [saved, setSaved] = useState(false);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    updateUser({
+    await updateUser({
       name: name.trim() || user.name,
       city: city.trim() || user.city,
       pronouns: pronouns.trim(),
       bio,
       interestedIn,
       isPaused,
+      hideFromExplore,
+      showLastOnline,
       preferences: {
         ...user.preferences,
+        ageRange: [Number(minAge), Math.max(Number(minAge), Number(maxAge))],
         lookingFor,
         blindModeStrictness: strictness,
         maxDistanceKm: Number(maxDistance),
@@ -61,11 +67,11 @@ export default function SettingsPage() {
           <div>
             <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A]">Settings</h1>
             <p className="text-sm text-[#475569] mt-1">
-              Manage your identity, matching filters, privacy controls, and notifications.
+              Manage your identity, matching filters, blocked users, and notifications.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {user.isAdmin && (
+            {user.isAdmin && import.meta.env.DEV && (
               <Link
                 to="/onboarding"
                 className="px-3 py-1.5 rounded-full bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-xs font-semibold"
@@ -81,210 +87,184 @@ export default function SettingsPage() {
         </div>
 
         <form onSubmit={handleSave} className="space-y-6">
-          {/* Profile Section */}
-          <section className="card-elevated rounded-3xl p-6 sm:p-7 space-y-5">
-            <div className="flex items-center gap-2 text-[#171219]">
-              <User className="w-4 h-4 text-[#E26D5C]" aria-hidden="true" />
-              <h2 className="font-display text-2xl font-semibold">Profile & Identity</h2>
+          {/* Profile */}
+          <section className="card-elevated rounded-xl p-6 space-y-5">
+            <div className="flex items-center gap-2 text-[#0F172A]">
+              <User className="w-4 h-4" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-semibold">Profile &amp; Identity</h2>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label htmlFor="set-name" className="block text-sm font-medium">Display Name</label>
-                <input
-                  id="set-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4F0] border border-black/15 min-h-[44px]"
-                />
+              <div>
+                <label htmlFor="set-name" className="block text-sm font-medium mb-1">Nickname (Public)</label>
+                <input id="set-name" type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="set-email" className="block text-sm font-medium">Google Account</label>
-                <input
-                  id="set-email"
-                  type="email"
-                  disabled
-                  value={user.email || 'Signed in via Google'}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#EFEAE4] border border-black/10 text-[#5B5260] min-h-[44px]"
-                />
+              <div>
+                <label htmlFor="set-email" className="block text-sm font-medium mb-1">Google Account (Private)</label>
+                <input id="set-email" type="email" disabled value={user.email || 'Signed in via Google'} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] min-h-[44px]" />
               </div>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label htmlFor="set-city" className="block text-sm font-medium">Approximate City</label>
-                <input
-                  id="set-city"
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4F0] border border-black/15 min-h-[44px]"
-                />
+              <div>
+                <label htmlFor="set-city" className="block text-sm font-medium mb-1">Approximate City</label>
+                <input id="set-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="set-pronouns" className="block text-sm font-medium">Pronouns</label>
-                <input
-                  id="set-pronouns"
-                  type="text"
-                  value={pronouns}
-                  onChange={(e) => setPronouns(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4F0] border border-black/15 min-h-[44px]"
-                />
+              <div>
+                <label htmlFor="set-pronouns" className="block text-sm font-medium mb-1">Pronouns</label>
+                <input id="set-pronouns" type="text" value={pronouns} onChange={(e) => setPronouns(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="set-bio" className="block text-sm font-medium">Personal Introduction</label>
-              <textarea
-                id="set-bio"
-                rows={3}
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4F0] border border-black/15 text-sm"
-              />
+            <div>
+              <label htmlFor="set-bio" className="block text-sm font-medium mb-1">About You</label>
+              <textarea id="set-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
             </div>
           </section>
 
-          {/* Discovery & Matching */}
-          <section className="card-elevated rounded-3xl p-6 sm:p-7 space-y-5">
-            <div className="flex items-center gap-2 text-[#171219]">
-              <Sliders className="w-4 h-4 text-[#E26D5C]" aria-hidden="true" />
-              <h2 className="font-display text-2xl font-semibold">Discovery & Matching</h2>
+          {/* Discovery & Age Range */}
+          <section className="card-elevated rounded-xl p-6 space-y-5">
+            <div className="flex items-center gap-2 text-[#0F172A]">
+              <Sliders className="w-4 h-4" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-semibold">Discovery &amp; Matching</h2>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label htmlFor="set-show" className="block text-sm font-medium">Show me</label>
-                <select
-                  id="set-show"
-                  value={interestedIn}
-                  onChange={(e) => setInterestedIn(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4F0] border border-black/15 min-h-[44px]"
-                >
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div>
+                <label htmlFor="set-show" className="block text-sm font-medium mb-1">Show me</label>
+                <select id="set-show" value={interestedIn} onChange={(e) => setInterestedIn(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]">
                   <option value="Women">Women</option>
                   <option value="Men">Men</option>
                   <option value="Everyone">Everyone</option>
                 </select>
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="set-dist" className="block text-sm font-medium">
-                  Maximum distance ({maxDistance} km)
-                </label>
-                <input
-                  id="set-dist"
-                  type="range"
-                  min="5"
-                  max="100"
-                  value={maxDistance}
-                  onChange={(e) => setMaxDistance(e.target.value)}
-                  className="w-full accent-[#E26D5C] mt-3"
-                />
+              <div>
+                <label htmlFor="set-min-age" className="block text-sm font-medium mb-1">Min Age</label>
+                <input id="set-min-age" type="number" min="18" max="99" value={minAge} onChange={(e) => setMinAge(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
+              </div>
+              <div>
+                <label htmlFor="set-max-age" className="block text-sm font-medium mb-1">Max Age</label>
+                <input id="set-max-age" type="number" min="18" max="99" value={maxAge} onChange={(e) => setMaxAge(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
               </div>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label htmlFor="set-goal" className="block text-sm font-medium">Relationship Goal</label>
-                <select
-                  id="set-goal"
-                  value={lookingFor}
-                  onChange={(e) => setLookingFor(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4F0] border border-black/15 min-h-[44px]"
-                >
+              <div>
+                <label htmlFor="set-goal" className="block text-sm font-medium mb-1">Relationship Goal</label>
+                <select id="set-goal" value={lookingFor} onChange={(e) => setLookingFor(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]">
                   <option>Long-term relationship</option>
                   <option>Getting to know someone first</option>
                   <option>Friendship that may develop into a relationship</option>
                   <option>Still figuring it out</option>
                 </select>
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="set-strict" className="block text-sm font-medium">Reveal Threshold</label>
-                <select
-                  id="set-strict"
-                  value={strictness}
-                  onChange={(e) => setStrictness(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4F0] border border-black/15 min-h-[44px]"
-                >
-                  <option>Reveal after 10 messages</option>
-                  <option>Reveal after 15 messages</option>
-                  <option>Reveal after 25 messages</option>
-                </select>
+              <div>
+                <label htmlFor="set-dist" className="block text-sm font-medium mb-1">Maximum distance ({maxDistance} km)</label>
+                <input id="set-dist" type="range" min="5" max="100" value={maxDistance} onChange={(e) => setMaxDistance(e.target.value)} className="w-full accent-[#0F172A] mt-3" />
               </div>
             </div>
           </section>
 
-          {/* Privacy & Safety Controls */}
-          <section className="card-elevated rounded-3xl p-6 sm:p-7 space-y-4">
-            <div className="flex items-center gap-2 text-[#171219]">
-              <Lock className="w-4 h-4 text-[#B87D3B]" aria-hidden="true" />
-              <h2 className="font-display text-2xl font-semibold">Privacy & Safety</h2>
+          {/* Privacy & Safety */}
+          <section className="card-elevated rounded-xl p-6 space-y-4">
+            <div className="flex items-center gap-2 text-[#0F172A]">
+              <Lock className="w-4 h-4" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-semibold">Privacy &amp; Safety</h2>
             </div>
 
             <label className="flex items-center justify-between gap-4 py-2 min-h-[44px]">
               <div>
                 <span className="block text-sm font-medium">Pause new pairings</span>
-                <span className="block text-xs text-[#5B5260]">Hide your profile from discovery while keeping active chats open.</span>
+                <span className="block text-xs text-[#64748B]">Keep active chats open while pausing discovery.</span>
               </div>
-              <input type="checkbox" checked={isPaused} onChange={(e) => setIsPaused(e.target.checked)} className="w-5 h-5 accent-[#E26D5C]" />
+              <input type="checkbox" checked={isPaused} onChange={(e) => setIsPaused(e.target.checked)} className="w-5 h-5 accent-[#0F172A]" />
             </label>
 
-            <label className="flex items-center justify-between gap-4 py-2 border-t border-black/5 min-h-[44px]">
+            <label className="flex items-center justify-between gap-4 py-2 border-t border-[#E2E8F0] min-h-[44px]">
               <div>
-                <span className="block text-sm font-medium">Only connect with Identity Checked users</span>
-                <span className="block text-xs text-[#5B5260]">Require Level 2 selfie & age verification for incoming requests.</span>
+                <span className="block text-sm font-medium">Hide from Explore &amp; Search</span>
+                <span className="block text-xs text-[#64748B]">Temporarily hide your public profile from discovery.</span>
               </div>
-              <input type="checkbox" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} className="w-5 h-5 accent-[#E26D5C]" />
+              <input type="checkbox" checked={hideFromExplore} onChange={(e) => setHideFromExplore(e.target.checked)} className="w-5 h-5 accent-[#0F172A]" />
             </label>
 
-            <label className="flex items-center justify-between gap-4 py-2 border-t border-black/5 min-h-[44px]">
+            <label className="flex items-center justify-between gap-4 py-2 border-t border-[#E2E8F0] min-h-[44px]">
               <div>
-                <span className="block text-sm font-medium">Hide profile from Search</span>
-                <span className="block text-xs text-[#5B5260]">Only appear in curated Mystery Match pairings.</span>
+                <span className="block text-sm font-medium">Show last online status</span>
+                <span className="block text-xs text-[#64748B]">Let matches see roughly when you were last active.</span>
               </div>
-              <input type="checkbox" checked={hideFromSearch} onChange={(e) => setHideFromSearch(e.target.checked)} className="w-5 h-5 accent-[#E26D5C]" />
+              <input type="checkbox" checked={showLastOnline} onChange={(e) => setShowLastOnline(e.target.checked)} className="w-5 h-5 accent-[#0F172A]" />
+            </label>
+
+            <label className="flex items-center justify-between gap-4 py-2 border-t border-[#E2E8F0] min-h-[44px]">
+              <div>
+                <span className="block text-sm font-medium">Verified connections only</span>
+                <span className="block text-xs text-[#64748B]">Require Level 2 photo check for incoming requests.</span>
+              </div>
+              <input type="checkbox" checked={verifiedOnly} onChange={(e) => setVerifiedOnly(e.target.checked)} className="w-5 h-5 accent-[#0F172A]" />
             </label>
           </section>
 
+          {/* Blocked Users */}
+          <section className="card-elevated rounded-xl p-6 space-y-3">
+            <div className="flex items-center gap-2 text-[#0F172A]">
+              <Ban className="w-4 h-4" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-semibold">Blocked Users</h2>
+            </div>
+            {blockedIds.length === 0 ? (
+              <p className="text-xs text-[#64748B]">You have not blocked anyone.</p>
+            ) : (
+              <div className="space-y-2">
+                {blockedIds.map((uid) => (
+                  <div key={uid} className="flex items-center justify-between p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <span className="text-xs font-mono text-[#475569]">{uid}</span>
+                    <button
+                      type="button"
+                      onClick={() => unblockUser(uid)}
+                      className="text-xs font-semibold text-[#1D4ED8] hover:underline"
+                    >
+                      Unblock
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
           {/* Notifications */}
-          <section className="card-elevated rounded-3xl p-6 sm:p-7 space-y-4">
-            <div className="flex items-center gap-2 text-[#171219]">
-              <Bell className="w-4 h-4 text-[#E26D5C]" aria-hidden="true" />
+          <section className="card-elevated rounded-xl p-6 space-y-4">
+            <div className="flex items-center gap-2 text-[#0F172A]">
+              <Bell className="w-4 h-4" aria-hidden="true" />
               <h2 className="font-display text-2xl font-semibold">Notifications</h2>
             </div>
 
             {[
-              { key: 'newMatch', label: 'New mystery match paired' },
+              { key: 'newMatch', label: 'New connection request' },
               { key: 'messages', label: 'New message received' },
               { key: 'revealReady', label: 'Mutual reveal unlocked' },
               { key: 'weeklyDigest', label: 'Weekly compatibility digest' },
             ].map(({ key, label }) => (
-              <label key={key} className="flex items-center justify-between gap-4 py-2 border-t border-black/5 first:border-t-0 min-h-[44px]">
+              <label key={key} className="flex items-center justify-between gap-4 py-2 border-t border-[#E2E8F0] first:border-t-0 min-h-[44px]">
                 <span className="text-sm">{label}</span>
-                <input
-                  type="checkbox"
-                  checked={notifications[key]}
-                  onChange={() => toggleNotif(key)}
-                  className="w-5 h-5 accent-[#E26D5C]"
-                />
+                <input type="checkbox" checked={notifications[key]} onChange={() => toggleNotif(key)} className="w-5 h-5 accent-[#0F172A]" />
               </label>
             ))}
           </section>
 
           {/* App Download (Mobile & PC) */}
           {!isInstalled && (
-            <section className="card-elevated rounded-3xl p-6 sm:p-7 space-y-3">
+            <section className="card-elevated rounded-xl p-6 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display text-2xl font-semibold text-[#0F172A]">Download unblur App</h2>
-                  <p className="text-xs text-[#475569] mt-0.5">
+                  <p className="text-xs text-[#64748B] mt-0.5">
                     Install as a standalone app on Android, iOS, Windows, or macOS.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={triggerInstall}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px]"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px]"
                 >
                   <Download className="w-4 h-4" aria-hidden="true" />
                   <span>Install App</span>
@@ -302,7 +282,7 @@ export default function SettingsPage() {
             <button
               type="button"
               onClick={handleSignOut}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-black/15 hover:bg-black/5 text-sm font-medium text-[#5B5260] min-h-[44px]"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#E2E8F0] hover:bg-[#F1F5F9] text-sm font-medium text-[#475569] min-h-[44px]"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />
               <span>Sign out</span>
@@ -310,13 +290,13 @@ export default function SettingsPage() {
 
             <div className="flex items-center gap-4">
               {saved && (
-                <span role="status" className="text-sm font-medium text-[#B87D3B]">
+                <span role="status" className="text-sm font-medium text-[#166534]">
                   Settings saved.
                 </span>
               )}
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-medium text-sm min-h-[44px] transition-colors"
+                className="px-6 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-medium text-sm min-h-[44px] transition-colors"
               >
                 Save Changes
               </button>

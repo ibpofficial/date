@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Menu, X, Home, MessageSquare, Compass, Search, Shield, Settings, LogOut } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UnblurLogo from './UnblurLogo';
-import AmbientHeartsBg from './AmbientHeartsBg';
 
 const PRIMARY_NAV = [
   { to: '/dashboard', label: 'Home', icon: Home },
@@ -25,14 +25,13 @@ export default function AppShell({ children }) {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col relative">
-      <AmbientHeartsBg />
       <header className="border-b border-[#E2E8F0] bg-white/95 backdrop-blur-sm sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link to="/dashboard" className="hover:opacity-90 transition-opacity">
             <UnblurLogo size={30} />
           </Link>
 
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
+          <nav aria-label="Primary" className="hidden md:flex items-center gap-1.5 bg-[#F1F5F9] p-1 rounded-full border border-[#E2E8F0]">
             {PRIMARY_NAV.map(({ to, label, icon: Icon }) => {
               const active =
                 pathname === to ||
@@ -41,12 +40,17 @@ export default function AppShell({ children }) {
                 <Link
                   key={to}
                   to={to}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors min-h-[44px] ${
-                    active
-                      ? 'bg-[#0F172A] text-white'
-                      : 'text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
+                  className={`relative flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all min-h-[40px] z-10 ${
+                    active ? 'text-white' : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
+                  {active && (
+                    <motion.span
+                      layoutId="nav-capsule"
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                      className="absolute inset-0 rounded-full bg-[#0F172A] -z-10 shadow-sm"
+                    />
+                  )}
                   <Icon className="w-4 h-4" aria-hidden="true" />
                   <span>{label}</span>
                 </Link>
@@ -55,10 +59,10 @@ export default function AppShell({ children }) {
           </nav>
 
           <div className="hidden md:flex items-center gap-2">
-            {user.isAdmin && (
+            {user.isAdmin && import.meta.env.DEV && (
               <Link
                 to="/onboarding"
-                className="px-3 py-1.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold hover:bg-[#BFDBFE] transition-colors"
+                className="px-3.5 py-2 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold hover:bg-[#BFDBFE] transition-colors"
               >
                 Onboarding
               </Link>
@@ -66,27 +70,27 @@ export default function AppShell({ children }) {
             <Link
               to="/safety"
               aria-label="Safety Centre"
-              className="p-2.5 rounded-lg text-[#5E5463] hover:text-[#18131A] hover:bg-black/5 min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="p-2.5 rounded-full text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] min-w-[42px] min-h-[42px] flex items-center justify-center transition-colors"
             >
               <Shield className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               to="/settings"
               aria-label="Settings"
-              className="p-2.5 rounded-lg text-[#5E5463] hover:text-[#18131A] hover:bg-black/5 min-w-[44px] min-h-[44px] flex items-center justify-center"
+              className="p-2.5 rounded-full text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] min-w-[42px] min-h-[42px] flex items-center justify-center transition-colors"
             >
               <Settings className="w-4 h-4" aria-hidden="true" />
             </Link>
             <Link
               to="/profile"
-              className="text-sm font-medium text-[#5E5463] hover:text-[#1A1423] px-2"
+              className="text-sm font-medium text-[#0F172A] bg-[#F1F5F9] hover:bg-[#E2E8F0] px-3.5 py-2 rounded-full transition-colors"
             >
               {user.name || 'Profile'}
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-[#5E5463] hover:text-[#18131A] hover:bg-black/5 transition-colors min-h-[44px]"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F5F9] transition-colors min-h-[42px]"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />
               <span>Sign out</span>
@@ -98,22 +102,19 @@ export default function AppShell({ children }) {
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileOpen}
-            className="md:hidden p-2.5 rounded-lg text-[#18131A] hover:bg-black/5 min-w-[44px] min-h-[44px] flex items-center justify-center"
+            className="md:hidden p-2.5 rounded-full text-[#0F172A] hover:bg-[#F1F5F9] min-w-[44px] min-h-[44px] flex items-center justify-center"
           >
             {mobileOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
           </button>
         </div>
 
         {mobileOpen && (
-          <nav aria-label="Mobile menu" className="md:hidden border-t border-black/10 bg-white px-4 py-3 space-y-1">
-            <Link to="/profile" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium min-h-[44px]">
-              My profile
-            </Link>
-            {user.isAdmin && (
+          <nav aria-label="Mobile menu" className="md:hidden border-t border-[#E2E8F0] bg-white px-4 py-3 space-y-1">
+            {user.isAdmin && import.meta.env.DEV && (
               <Link
                 to="/onboarding"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-[#1D4ED8] min-h-[44px]"
+                className="flex items-center gap-3 px-4 py-3 rounded-full text-sm font-medium text-[#1D4ED8] min-h-[44px]"
               >
                 <span>Onboarding (Admin)</span>
               </Link>
@@ -121,7 +122,7 @@ export default function AppShell({ children }) {
             <Link
               to="/safety"
               onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-[#5E5463] hover:text-[#18131A] min-h-[44px]"
+              className="flex items-center gap-3 px-4 py-3 rounded-full text-sm font-medium text-[#475569] hover:text-[#0F172A] min-h-[44px]"
             >
               <Shield className="w-4 h-4" aria-hidden="true" />
               <span>Safety Centre</span>
@@ -129,7 +130,7 @@ export default function AppShell({ children }) {
             <Link
               to="/settings"
               onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-[#5E5463] hover:text-[#18131A] min-h-[44px]"
+              className="flex items-center gap-3 px-4 py-3 rounded-full text-sm font-medium text-[#475569] hover:text-[#0F172A] min-h-[44px]"
             >
               <Settings className="w-4 h-4" aria-hidden="true" />
               <span>Settings</span>
@@ -137,7 +138,7 @@ export default function AppShell({ children }) {
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-[#5E5463] hover:text-[#18131A] min-h-[44px]"
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-full text-sm font-medium text-[#475569] hover:text-[#0F172A] min-h-[44px]"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />
               <span>Sign out</span>
@@ -146,15 +147,15 @@ export default function AppShell({ children }) {
         )}
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:py-8 md:pb-8 relative z-10">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 md:py-8 md:pb-8 relative z-10">
         {children}
       </main>
 
       <nav
         aria-label="Mobile bottom navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#E2E8F0] bg-white pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#E2E8F0] bg-white/95 backdrop-blur-sm px-3 py-2"
       >
-        <div className="grid grid-cols-4 h-16">
+        <div className="grid grid-cols-4 gap-1">
           {PRIMARY_NAV.map(({ to, label, icon: Icon }) => {
             const active =
               pathname === to ||
@@ -163,11 +164,11 @@ export default function AppShell({ children }) {
               <Link
                 key={to}
                 to={to}
-                className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
-                  active ? 'text-[#0F172A] font-semibold' : 'text-[#64748B]'
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full text-[11px] font-medium transition-all ${
+                  active ? 'bg-[#0F172A] text-white' : 'text-[#64748B]'
                 }`}
               >
-                <Icon className="w-5 h-5" aria-hidden="true" />
+                <Icon className="w-4 h-4" aria-hidden="true" />
                 <span>{label}</span>
               </Link>
             );

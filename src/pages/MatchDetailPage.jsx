@@ -1,14 +1,22 @@
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Lock, ShieldCheck, Heart, MessageSquare, Clock } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Lock, ShieldCheck, MessageSquare, Clock, UserPlus, Check, Ban } from 'lucide-react';
+import { useApp, getPairKey } from '../context/AppContext';
 import { formatProfileSections } from '../utils/profileFormatters';
 
 export default function MatchDetailPage() {
   const { id } = useParams();
-  const { discoverableProfiles, chats, toggleLike } = useApp();
-  const profile =
-    discoverableProfiles.find((p) => p.uid === id) ||
-    chats.find((c) => c.id === id);
+  const navigate = useNavigate();
+  const {
+    user,
+    discoverableProfiles,
+    connectionsMap,
+    sendConnectionRequest,
+    acceptConnection,
+    unmatchConnection,
+    blockUser,
+  } = useApp();
+
+  const profile = discoverableProfiles.find((p) => p.uid === id);
 
   if (!profile) {
     return (
@@ -21,8 +29,15 @@ export default function MatchDetailPage() {
     );
   }
 
+  const pairKey = getPairKey(user.id, profile.uid);
+  const conn = connectionsMap[pairKey];
   const hidden = profile.hiddenSections || {};
   const sections = formatProfileSections(profile);
+
+  const handleBlock = async () => {
+    await blockUser(profile.uid);
+    navigate('/dashboard');
+  };
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
@@ -64,26 +79,62 @@ export default function MatchDetailPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!conn && (
+              <button
+                type="button"
+                onClick={() => sendConnectionRequest(profile)}
+                className="px-6 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px] inline-flex items-center gap-2"
+              >
+                <UserPlus className="w-4 h-4" aria-hidden="true" />
+                <span>Connect</span>
+              </button>
+            )}
+
+            {conn?.status === 'pending' && conn.fromUid === user.id && (
+              <span className="px-5 py-2.5 rounded-full bg-[#F1F5F9] text-[#475569] text-sm font-medium min-h-[44px] inline-flex items-center">
+                Request Sent
+              </span>
+            )}
+
+            {conn?.status === 'pending' && conn.toUid === user.id && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => acceptConnection(pairKey)}
+                  className="px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px] inline-flex items-center gap-2"
+                >
+                  <Check className="w-4 h-4" aria-hidden="true" />
+                  <span>Accept Request</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => unmatchConnection(pairKey)}
+                  className="px-4 py-2.5 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-sm font-medium text-[#475569] min-h-[44px]"
+                >
+                  Decline
+                </button>
+              </>
+            )}
+
+            {conn?.status === 'accepted' && (
+              <Link
+                to={`/chat/${pairKey}`}
+                className="px-6 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px] inline-flex items-center gap-2"
+              >
+                <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                <span>Open DM</span>
+              </Link>
+            )}
+
             <button
               type="button"
-              onClick={() => toggleLike(profile.uid || profile.id)}
-              className={`px-5 py-2.5 rounded-lg border text-sm font-medium min-h-[44px] inline-flex items-center gap-2 transition-colors ${
-                profile.liked
-                  ? 'bg-rose-50 border-rose-300 text-rose-700'
-                  : 'bg-white border-[#E2E8F0] hover:bg-[#F1F5F9] text-[#0F172A]'
-              }`}
+              onClick={handleBlock}
+              className="px-4 py-2.5 rounded-full border border-[#E2E8F0] bg-white hover:bg-red-50 hover:text-red-700 text-sm font-medium text-[#475569] min-h-[44px] inline-flex items-center gap-1.5"
             >
-              <Heart className={`w-4 h-4 ${profile.liked ? 'fill-rose-600 text-rose-600' : ''}`} aria-hidden="true" />
-              <span>{profile.liked ? 'Liked' : 'Like'}</span>
+              <Ban className="w-4 h-4" aria-hidden="true" />
+              <span>Block</span>
             </button>
-            <Link
-              to={`/chat/${profile.uid || profile.id}`}
-              className="px-6 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px] inline-flex items-center gap-2"
-            >
-              <MessageSquare className="w-4 h-4" aria-hidden="true" />
-              <span>DM</span>
-            </Link>
           </div>
         </div>
 
