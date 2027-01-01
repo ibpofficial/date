@@ -42,32 +42,40 @@ function localApiPlugin() {
       server.middlewares.use(async (req, res, next) => {
         const urlPath = (req.url || '').split('?')[0];
         const routeMap = {
-          '/api/photos/upload': './api/photos/upload.js',
-          '/api/photos/blurred': './api/photos/blurred.js',
-          '/api/photos/delete': './api/photos/delete.js',
-          '/api/ai/check-no-human': './api/ai/check-no-human.js',
-          '/api/ai/question': './api/ai/question.js',
-          '/api/ai/icebreaker': './api/ai/icebreaker.js',
-          '/api/auth/send-delete-code': './api/auth/send-delete-code.js',
-          '/api/auth/verify-delete-code': './api/auth/verify-delete-code.js',
-          '/api/auth/validate-age': './api/auth/validate-age.js',
-          '/api/verify-face': './api/verify-face.js',
+          '/api/health': { mod: './api/health.js' },
+          '/api/verify-face': { mod: './api/verify-face.js' },
+          '/api/admin/action': { mod: './api/admin/action.js' },
+          '/api/safety/report': { mod: './api/safety/report.js' },
+          '/api/notifications/event': { mod: './api/notifications/event.js' },
         };
-        const modPath = routeMap[urlPath];
-        if (!modPath) return next();
+        let target = routeMap[urlPath];
+        if (!target && urlPath.startsWith('/api/')) {
+          const parts = urlPath.slice(5).split('/').filter(Boolean);
+          if (parts.length === 2 && ['ai', 'auth', 'chat', 'photos'].includes(parts[0])) {
+            target = { mod: `./api/${parts[0]}/[action].js`, action: parts[1] };
+          }
+        }
+        if (!target) return next();
 
         try {
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
           const raw = Buffer.concat(chunks).toString('utf8');
           req.body = raw ? JSON.parse(raw) : {};
+          req.query = { ...(req.query || {}), ...(target.action ? { action: target.action } : {}) };
 
           const wrappedRes = {
             statusCode: 200,
+            setHeader(k, v) {
+              res.setHeader(k, v);
+            },
             status(code) {
               this.statusCode = code;
               res.statusCode = code;
               return this;
+            },
+            end(body) {
+              res.end(body);
             },
             json(payload) {
               res.setHeader('Content-Type', 'application/json');
@@ -76,7 +84,7 @@ function localApiPlugin() {
             },
           };
 
-          const mod = await server.ssrLoadModule(modPath);
+          const mod = await server.ssrLoadModule(target.mod);
           await mod.default(req, wrappedRes);
         } catch (err) {
           res.statusCode = 500;
