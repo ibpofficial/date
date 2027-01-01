@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Lock, ShieldAlert, Send, Unlock, Sparkles, UserMinus, Clock, Eye, X, RefreshCw, Ban } from 'lucide-react';
+import { ArrowLeft, Lock, ShieldAlert, Send, Unlock, Sparkles, Clock, Eye, X, RefreshCw, Ban } from 'lucide-react';
 import { get, ref } from 'firebase/database';
 import { auth, db } from '../firebase';
 import { useApp } from '../context/AppContext';
@@ -28,7 +28,6 @@ export default function BlindChatPage() {
     chats,
     sendMessage,
     setSparkConsent,
-    unmatchConnection,
     blockUser,
     submitReport,
     requestImageAccess,
@@ -240,11 +239,6 @@ export default function BlindChatPage() {
     setSparkLoading(false);
   };
 
-  const handleEndChat = async () => {
-    await unmatchConnection(chat.pairKey);
-    navigate('/dms');
-  };
-
   const handleOneTapBlock = async () => {
     await blockUser(chat.otherUid);
     navigate('/dms');
@@ -351,17 +345,6 @@ export default function BlindChatPage() {
           >
             <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden md:inline">Report</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleEndChat}
-            title="End chat"
-            aria-label="End chat"
-            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-full border border-[#E2E8F0] text-[#475569] hover:text-red-600 hover:bg-red-50 text-xs font-medium min-h-[40px]"
-          >
-            <UserMinus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">End chat</span>
           </button>
         </div>
       </header>
