@@ -178,6 +178,16 @@ export default function BlindChatPage() {
   const [heartBurst, setHeartBurst] = useState({ msgId: null, key: 0 });
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [screenshotWarningPopup, setScreenshotWarningPopup] = useState(null);
+  const [optimisticReactions, setOptimisticReactions] = useState({});
+  const [activeReactionMsgId, setActiveReactionMsgId] = useState(null);
+  const [swipeState, setSwipeState] = useState({ msgId: null, offsetX: 0 });
+  const touchGestureRef = useRef({
+    msgId: null,
+    startX: 0,
+    startY: 0,
+    timerId: null,
+    swiping: false,
+  });
   const moreMenuRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
@@ -480,14 +490,25 @@ export default function BlindChatPage() {
   };
 
   const handleReact = async (msg, reactionKey) => {
-    const currentMine = msg.reactions?.[user.id] || null;
-    const willAddHeart = reactionKey === 'heart' && currentMine !== 'heart';
-    if (willAddHeart) {
+    const hasOpt = Object.prototype.hasOwnProperty.call(optimisticReactions, msg.id);
+    const currentMine = hasOpt
+      ? optimisticReactions[msg.id]
+      : msg.reactions?.[user.id] || null;
+    const nextVal = currentMine === reactionKey ? null : reactionKey;
+    setOptimisticReactions((prev) => ({ ...prev, [msg.id]: nextVal }));
+    setActiveReactionMsgId(null);
+
+    if (nextVal === 'heart') {
       setHeartBurst({ msgId: msg.id, key: Date.now() });
     }
     try {
       await reactToMessage(chat.pairKey, msg.id, reactionKey);
     } catch (err) {
+      setOptimisticReactions((prev) => {
+        const copy = { ...prev };
+        delete copy[msg.id];
+        return copy;
+      });
       setSendError(err?.message || 'Could not update reaction.');
     }
   };
@@ -1156,8 +1177,137 @@ export default function BlindChatPage() {
                         </div>
                       </div>
                     ) : (
-                      <div className={`flex items-end gap-1.5 max-w-[85%] sm:max-w-[70%] ${isSelf ? 'flex-row-reverse' : 'flex-row'}`}>
+                      <div
+                        className={`relative flex items-end gap-1.5 max-w-[85%] sm:max-w-[70%] ${isSelf ? 'flex-row-reverse' : 'flex-row'}`}
+                        style={{
+                          transform: swipeState.msgId === msg.id && swipeState.offsetX > 0 ? `translateX(${swipeState.offsetX}px)` : undefined,
+                          transition: swipeState.msgId === msg.id ? 'none' : 'transform 180ms ease-out',
+                        }}
+                        onTouchStart={(e) => {
+                          if (isSparkMsg || !e.touches?.[0]) return;
+                          const t = e.touches[0];
+                          if (touchGestureRef.current.timerId) {
+                            clearTimeout(touchGestureRef.current.timerId);
+                          }
+                          const timerId = setTimeout(() => {
+                            setActiveReactionMsgId(msg.id);
+                          }, 420);
+                          touchGestureRef.current = {
+                            msgId: msg.id,
+                            startX: t.clientX,
+                            startY: t.clientY,
+                            timerId,
+                            swiping: false,
+                          };
+                        }}
+                        onTouchMove={(e) => {
+                          if (isSparkMsg || !e.touches?.[0]) return;
+                          const g = touchGestureRef.current;
+                          if (g.msgId !== msg.id) return;
+                          const t = e.touches[0];
+                          const dx = t.clientX - g.startX;
+                          const dy = t.clientY - g.startY;
+                          if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+                            if (g.timerId) {
+                              clearTimeout(g.timerId);
+                              g.timerId = null;
+                            }
+                          }
+                          if (dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+                            g.swiping = true;
+                            setSwipeState({ msgId: msg.id, offsetX: Math.min(72, dx) });
+                          }
+                        }}
+                        onTouchEnd={() => {
+                          const g = touchGestureRef.current;
+                          if (g.timerId) {
+                            clearTimeout(g.timerId);
+                            g.timerId = null;
+                          }
+                          if (swipeState.msgId === msg.id && swipeState.offsetX >= 48) {
+                            setReplyingTo(msg);
+                            inputRef.current?.focus();
+                          }
+                          setSwipeState({ msgId: null, offsetX: 0 });
+                        }}
+                        onTouchCancel={() => {
+                          if (touchGestureRef.current.timerId) {
+                            clearTimeout(touchGestureRef.current.timerId);
+                            touchGestureRef.current.timerId = null;
+                          }
+                          setSwipeState({ msgId: null, offsetX: 0 });
+                        }}
+                        onContextMenu={(e) => {
+                          if (!isSparkMsg) {
+                            e.preventDefault();
+                            setActiveReactionMsgId(msg.id);
+                          }
+                        }}
+                      >
+                        {swipeState.msgId === msg.id && swipeState.offsetX > 14 && (
+                          <span
+                            aria-hidden="true"
+                            className={`absolute -left-7 top-1/2 -translate-y-1/2 p-1.5 rounded-full transition-colors ${
+                              swipeState.offsetX >= 48
+                                ? 'bg-[#0F172A] text-white'
+                                : 'bg-[#E2E8F0] text-[#475569]'
+                            }`}
+                          >
+                            <Reply className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+
                         <div className="relative">
+                          {/* Mobile hold-to-react floating picker */}
+                          {activeReactionMsgId === msg.id && !isSparkMsg && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-30"
+                                onClick={() => setActiveReactionMsgId(null)}
+                              />
+                              <div
+                                className={`absolute -top-12 ${isSelf ? 'right-0' : 'left-0'} z-40 flex items-center gap-1 bg-white border border-[#E2E8F0] rounded-full px-2 py-1 shadow-xl`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleReact(msg, 'heart')}
+                                  aria-label="React with heart"
+                                  className="p-1.5 rounded-full hover:bg-rose-50 active:scale-90 transition-transform"
+                                >
+                                  <BetterHeartIcon className="w-5 h-5" filled />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleReact(msg, 'smile')}
+                                  aria-label="React with smile"
+                                  className="p-1.5 rounded-full hover:bg-amber-50 text-amber-500 active:scale-90 transition-transform"
+                                >
+                                  <Smile className="w-5 h-5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleReact(msg, 'sad')}
+                                  aria-label="React with sad"
+                                  className="p-1.5 rounded-full hover:bg-sky-50 text-sky-600 active:scale-90 transition-transform"
+                                >
+                                  <Frown className="w-5 h-5" aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveReactionMsgId(null);
+                                    setReplyingTo(msg);
+                                    inputRef.current?.focus();
+                                  }}
+                                  aria-label="Reply to message"
+                                  className="p-1.5 rounded-full hover:bg-[#F1F5F9] text-[#475569] active:scale-90 transition-transform"
+                                >
+                                  <Reply className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </>
+                          )}
+
                           <div
                             onDoubleClick={() => {
                               if (!isSparkMsg) handleReact(msg, 'heart');
@@ -1212,45 +1362,54 @@ export default function BlindChatPage() {
                             )}
                           </AnimatePresence>
 
-                          {/* Active reaction badges */}
-                          {msg.reactions && Object.keys(msg.reactions).length > 0 && (
-                            <div className={`flex items-center gap-1 mt-1 ${isSelf ? 'justify-end' : 'justify-start'}`}>
-                              {REACTION_OPTIONS.map(({ key, label }) => {
-                                const entries = Object.entries(msg.reactions || {}).filter(([, val]) => val === key);
-                                if (entries.length === 0) return null;
-                                const isMine = msg.reactions?.[user.id] === key;
-                                return (
-                                  <motion.button
-                                    key={key}
-                                    type="button"
-                                    initial={{ scale: 0.7 }}
-                                    animate={{ scale: 1 }}
-                                    whileTap={{ scale: 0.9 }}
-                                    onClick={() => handleReact(msg, key)}
-                                    aria-label={`${label} reaction (${entries.length})`}
-                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium shadow-2xs transition-colors ${
-                                      isMine
-                                        ? key === 'heart'
-                                          ? 'bg-rose-50 border-rose-200 text-rose-700'
-                                          : key === 'smile'
-                                            ? 'bg-amber-50 border-amber-200 text-amber-700'
-                                            : 'bg-sky-50 border-sky-200 text-sky-700'
-                                        : 'bg-white border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'
-                                    }`}
-                                  >
-                                    {key === 'heart' && <BetterHeartIcon className="w-3.5 h-3.5" filled />}
-                                    {key === 'smile' && <Smile className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />}
-                                    {key === 'sad' && <Frown className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />}
-                                    {entries.length > 1 && <span>{entries.length}</span>}
-                                  </motion.button>
-                                );
-                              })}
-                            </div>
-                          )}
+                          {/* Active reaction badges (persists visibly on the message) */}
+                          {(() => {
+                            const mergedReactions = { ...(msg.reactions || {}) };
+                            if (Object.prototype.hasOwnProperty.call(optimisticReactions, msg.id)) {
+                              const optVal = optimisticReactions[msg.id];
+                              if (optVal) mergedReactions[user.id] = optVal;
+                              else delete mergedReactions[user.id];
+                            }
+                            if (Object.keys(mergedReactions).length === 0) return null;
+                            return (
+                              <div className={`flex items-center gap-1 mt-1 ${isSelf ? 'justify-end' : 'justify-start'}`}>
+                                {REACTION_OPTIONS.map(({ key, label }) => {
+                                  const entries = Object.entries(mergedReactions).filter(([, val]) => val === key);
+                                  if (entries.length === 0) return null;
+                                  const isMine = mergedReactions[user.id] === key;
+                                  return (
+                                    <motion.button
+                                      key={key}
+                                      type="button"
+                                      initial={{ scale: 0.7 }}
+                                      animate={{ scale: 1 }}
+                                      whileTap={{ scale: 0.9 }}
+                                      onClick={() => handleReact(msg, key)}
+                                      aria-label={`${label} reaction (${entries.length})`}
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium shadow-2xs transition-colors ${
+                                        isMine
+                                          ? key === 'heart'
+                                            ? 'bg-rose-50 border-rose-200 text-rose-700'
+                                            : key === 'smile'
+                                              ? 'bg-amber-50 border-amber-200 text-amber-700'
+                                              : 'bg-sky-50 border-sky-200 text-sky-700'
+                                          : 'bg-white border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'
+                                      }`}
+                                    >
+                                      {key === 'heart' && <BetterHeartIcon className="w-3.5 h-3.5" filled />}
+                                      {key === 'smile' && <Smile className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />}
+                                      {key === 'sad' && <Frown className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />}
+                                      {entries.length > 1 && <span>{entries.length}</span>}
+                                    </motion.button>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })()}
                         </div>
 
                         {!isSparkMsg && (
-                          <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 bg-white/95 border border-[#E2E8F0] rounded-full px-1 py-0.5 shadow-xs transition-opacity">
+                          <div className="hidden sm:flex opacity-0 group-hover:opacity-100 focus-within:opacity-100 items-center gap-0.5 bg-white/95 border border-[#E2E8F0] rounded-full px-1 py-0.5 shadow-xs transition-opacity">
                             <button
                               type="button"
                               onClick={() => handleReact(msg, 'heart')}
@@ -1260,7 +1419,7 @@ export default function BlindChatPage() {
                             >
                               <BetterHeartIcon
                                 className="w-3.5 h-3.5"
-                                filled={msg.reactions?.[user.id] === 'heart'}
+                                filled={(optimisticReactions[msg.id] ?? msg.reactions?.[user.id]) === 'heart'}
                               />
                             </button>
                             <button
@@ -1269,7 +1428,7 @@ export default function BlindChatPage() {
                               title="Smile"
                               aria-label="React with smile"
                               className={`p-1 rounded-full hover:bg-amber-50 ${
-                                msg.reactions?.[user.id] === 'smile' ? 'text-amber-500' : 'text-[#64748B] hover:text-amber-600'
+                                (optimisticReactions[msg.id] ?? msg.reactions?.[user.id]) === 'smile' ? 'text-amber-500' : 'text-[#64748B] hover:text-amber-600'
                               }`}
                             >
                               <Smile className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1280,7 +1439,7 @@ export default function BlindChatPage() {
                               title="Sad"
                               aria-label="React with sad"
                               className={`p-1 rounded-full hover:bg-sky-50 ${
-                                msg.reactions?.[user.id] === 'sad' ? 'text-sky-600' : 'text-[#64748B] hover:text-sky-600'
+                                (optimisticReactions[msg.id] ?? msg.reactions?.[user.id]) === 'sad' ? 'text-sky-600' : 'text-[#64748B] hover:text-sky-600'
                               }`}
                             >
                               <Frown className="w-3.5 h-3.5" aria-hidden="true" />
