@@ -394,14 +394,21 @@ export function AppProvider({ children }) {
     if (db && uid && uid !== 'user-self') {
       try {
         const userConnsSnap = await get(ref(db, `userConnections/${uid}`)).catch(() => null);
-        const pairKeys = userConnsSnap?.exists() ? Object.keys(userConnsSnap.val() || {}) : [];
+        const dbPairKeys = userConnsSnap?.exists() ? Object.keys(userConnsSnap.val() || {}) : [];
+        const pairKeys = Array.from(new Set([...dbPairKeys, ...Object.keys(connectionsMap)]));
+
         await Promise.all(
-          pairKeys.flatMap((pairKey) => [
-            remove(ref(db, `connections/${pairKey}`)).catch(() => {}),
-            remove(ref(db, `chats/${pairKey}`)).catch(() => {}),
-            remove(ref(db, `reveals/${pairKey}`)).catch(() => {}),
-            remove(ref(db, `sparkConsent/${pairKey}`)).catch(() => {}),
-          ])
+          pairKeys.flatMap((pairKey) => {
+            const parts = pairKey.split('_');
+            const otherUid = parts.find((p) => p && p !== uid);
+            return [
+              remove(ref(db, `connections/${pairKey}`)).catch(() => {}),
+              remove(ref(db, `chats/${pairKey}`)).catch(() => {}),
+              remove(ref(db, `reveals/${pairKey}`)).catch(() => {}),
+              remove(ref(db, `sparkConsent/${pairKey}`)).catch(() => {}),
+              otherUid ? remove(ref(db, `userConnections/${otherUid}/${pairKey}`)).catch(() => {}) : Promise.resolve(),
+            ];
+          })
         );
 
         await Promise.all([

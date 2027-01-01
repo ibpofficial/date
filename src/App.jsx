@@ -14,6 +14,7 @@ import SettingsPage from './pages/SettingsPage';
 import ProfilePage from './pages/ProfilePage';
 import MatchDetailPage from './pages/MatchDetailPage';
 import SafetyCentrePage from './pages/SafetyCentrePage';
+import DeleteAccountPage from './pages/DeleteAccountPage';
 
 function LoadingScreen() {
   return (
@@ -66,6 +67,7 @@ export default function App() {
           <Route path="/chat/:id" element={<RequireAuthAndProfile><RequireChat><BlindChatPage /></RequireChat></RequireAuthAndProfile>} />
           <Route path="/reveal/:id" element={<RequireAuthAndProfile><RequireChat><MutualRevealPage /></RequireChat></RequireAuthAndProfile>} />
           <Route path="/settings" element={<RequireAuthAndProfile><SettingsPage /></RequireAuthAndProfile>} />
+          <Route path="/delete-account" element={<RequireAuth><DeleteAccountPage /></RequireAuth>} />
           <Route path="/profile" element={<RequireAuthAndProfile><ProfilePage /></RequireAuthAndProfile>} />
           <Route path="/profile/:id" element={<RequireAuthAndProfile><MatchDetailPage /></RequireAuthAndProfile>} />
           <Route path="/safety" element={<SafetyCentrePage />} />
