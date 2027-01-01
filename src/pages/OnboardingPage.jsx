@@ -137,6 +137,21 @@ export default function OnboardingPage() {
     goTo(1);
   };
 
+  const handleAdminSkip = () => {
+    setError('');
+    if (screen === 8) goTo(85);
+    else if (screen === 85) goTo(9);
+    else if (screen === 16) goTo(17);
+    else if (screen === 17) {
+      setChapter2Done(true);
+      goTo(99);
+    } else if (screen < 17) goTo(screen + 1);
+    else {
+      updateUser({ isAdmin: true });
+      handleConfirmVibe({ archetype: 'Driven Night-Owl · Care-First Resolver', ...vibe });
+    }
+  };
+
   const handleConfirmVibe = (payload) => {
     updateUser({
       name: name.trim() || user.name,
@@ -251,6 +266,15 @@ export default function OnboardingPage() {
                   Home
                 </Link>
               )}
+              <button
+                type="button"
+                onClick={handleAdminSkip}
+                className={`text-xs font-semibold hover:underline ${
+                  isMidnight ? 'text-indigo-300' : 'text-blue-700'
+                }`}
+              >
+                Admin Skip
+              </button>
             </div>
           </div>
         </div>

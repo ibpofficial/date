@@ -80,6 +80,21 @@ export function AppProvider({ children }) {
     }
   };
 
+  const adminSkip = () => {
+    setUser((prev) => ({
+      ...prev,
+      name: prev.name || 'Admin',
+      age: prev.age || 28,
+      city: prev.city || 'Chicago',
+      gender: prev.gender || 'Man',
+      interestedIn: prev.interestedIn || 'Women',
+      bio: prev.bio || 'Admin preview profile.',
+      isAdmin: true,
+      onboardingComplete: true,
+    }));
+    setIsAuthenticated(true);
+  };
+
   const logout = async () => {
     try {
       if (auth) await signOut(auth);
@@ -181,6 +196,7 @@ export function AppProvider({ children }) {
         isAuthenticated,
         authLoading,
         signInWithGoogle,
+        adminSkip,
         logout,
         updateUser,
         chats: visibleChats,

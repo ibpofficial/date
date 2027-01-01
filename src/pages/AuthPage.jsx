@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Lock, EyeOff, UserCheck, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UnblurLogo from '../components/UnblurLogo';
@@ -11,7 +11,13 @@ export default function AuthPage() {
   const isRegister = searchParams.get('mode') === 'register';
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { user, isAuthenticated, signInWithGoogle } = useApp();
+  const { user, isAuthenticated, signInWithGoogle, adminSkip } = useApp();
+  const navigate = useNavigate();
+
+  const handleAdminSkip = () => {
+    adminSkip();
+    navigate('/dashboard');
+  };
 
   const handleGoogleAuth = async () => {
     setError('');
@@ -119,6 +125,13 @@ export default function AuthPage() {
                 <Link to="/" className="text-[#475569] hover:text-[#0F172A]">
                   Back to home
                 </Link>
+                <button
+                  type="button"
+                  onClick={handleAdminSkip}
+                  className="text-[#1D4ED8] hover:underline font-semibold"
+                >
+                  Admin Skip (Dev Only)
+                </button>
               </div>
             </div>
           </div>
