@@ -13,6 +13,25 @@ export default function DashboardPage() {
   const [sparkIdx, setSparkIdx] = useState(0);
   const otherProfilesCount = publicProfiles.filter((p) => p.uid !== user.id).length;
 
+  const selfProfileFromDb = publicProfiles.find((p) => p.uid === user.id);
+  const selfProfile =
+    selfProfileFromDb ||
+    (user.onboardingComplete
+      ? {
+          uid: user.id,
+          codename: user.name || 'You',
+          age: user.age || '',
+          city: user.city || '',
+          bio: user.bio || '',
+          psychologyProfile: user.psychologyProfile || {},
+          lastActive: 'Just now',
+        }
+      : null);
+
+  const homeProfiles = selfProfile
+    ? [{ ...selfProfile, isSelf: true }, ...discoverableProfiles]
+    : discoverableProfiles;
+
   return (
     <AppShell>
       {/* Hearts & animations run only while user is on the Home screen */}
@@ -67,7 +86,7 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {discoverableProfiles.length === 0 ? (
+          {homeProfiles.length === 0 ? (
             <div className="card-elevated rounded-xl p-10 text-center space-y-3">
               <Users className="w-8 h-8 text-[#64748B] mx-auto" aria-hidden="true" />
               <h3 className="font-display text-xl font-semibold text-[#0F172A]">
@@ -99,7 +118,7 @@ export default function DashboardPage() {
             </div>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {discoverableProfiles.map((profile, idx) => {
+              {homeProfiles.map((profile, idx) => {
                 const archetype = profile.psychologyProfile?.archetype || 'New Member';
                 return (
                   <motion.article
@@ -114,6 +133,11 @@ export default function DashboardPage() {
                       <div className="w-16 h-16 rounded-full bg-white border border-[#E2E8F0] flex items-center justify-center text-[#475569]">
                         <Lock className="w-6 h-6" aria-hidden="true" />
                       </div>
+                      {profile.isSelf && (
+                        <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-[#0F172A] text-white text-xs font-medium">
+                          Your Profile
+                        </div>
+                      )}
                       <div className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-white border border-[#E2E8F0] text-xs font-medium text-[#0F172A] flex items-center gap-1">
                         <Lock className="w-3 h-3 text-[#475569]" aria-hidden="true" />
                         <span>Blind</span>
@@ -123,7 +147,7 @@ export default function DashboardPage() {
                     <div className="p-5 space-y-4">
                       <div>
                         <h3 className="font-display text-xl font-semibold text-[#0F172A]">
-                          {profile.codename}, {profile.age}
+                          {profile.codename}{profile.age ? `, ${profile.age}` : ''}
                         </h3>
                         <p className="text-xs text-[#64748B] mt-0.5">
                           {profile.city || 'Nearby'} · Active {profile.lastActive || 'recently'}
@@ -139,10 +163,10 @@ export default function DashboardPage() {
                       )}
 
                       <Link
-                        to={`/profile/${profile.uid}`}
+                        to={profile.isSelf ? '/profile' : `/profile/${profile.uid}`}
                         className="w-full text-center py-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-sm font-medium text-[#0F172A] min-h-[44px] flex items-center justify-center"
                       >
-                        View Details
+                        {profile.isSelf ? 'View My Profile' : 'View Details'}
                       </Link>
                     </div>
                   </motion.article>
