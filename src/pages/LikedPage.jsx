@@ -1,10 +1,18 @@
 import { Link } from 'react-router-dom';
-import { Heart, Users, Check } from 'lucide-react';
+import { Heart, Users, Check, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp, getPairKey } from '../context/AppContext';
 
 export default function LikedPage() {
-  const { user, likedProfiles, connectionsMap, toggleLikeProfile } = useApp();
+  const {
+    user,
+    likedProfiles,
+    pendingIncoming,
+    connectionsMap,
+    toggleLikeProfile,
+    acceptConnection,
+    unmatchConnection,
+  } = useApp();
 
   return (
     <AppShell>
@@ -23,6 +31,70 @@ export default function LikedPage() {
               : 'Tap the heart on any profile card and that person will appear here, glowing pink.'}
           </p>
         </div>
+
+        {/* Who Liked You */}
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">
+              Who liked you ({pendingIncoming.length})
+            </h2>
+          </div>
+
+          {pendingIncoming.length === 0 ? (
+            <div className="card-elevated rounded-xl p-6 text-sm text-[#475569]">
+              No pending likes right now. When someone hearts your profile, you will see them here and get a notification.
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-4">
+              {pendingIncoming.map((req) => (
+                <article
+                  key={req.pairKey}
+                  className="card-elevated rounded-xl p-5 flex flex-col justify-between gap-4 border border-rose-200 bg-rose-50/30"
+                >
+                  <div>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-semibold">
+                      <Heart className="w-3 h-3 fill-rose-500" aria-hidden="true" />
+                      Liked your profile
+                    </span>
+                    <h3 className="font-display text-xl font-semibold text-[#0F172A] mt-2">
+                      {req.codename}{req.age ? `, ${req.age}` : ''}
+                    </h3>
+                    <p className="text-xs text-[#64748B]">{req.city || 'Nearby'}</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      to={`/profile/${req.fromUid}`}
+                      className="px-4 py-2 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] min-h-[40px] inline-flex items-center"
+                    >
+                      View Profile
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => acceptConnection(req.pairKey)}
+                      className="px-4 py-2 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold min-h-[40px] inline-flex items-center gap-1.5"
+                    >
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Accept</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => unmatchConnection(req.pairKey)}
+                      className="px-3.5 py-2 rounded-full border border-[#E2E8F0] bg-white hover:bg-red-50 text-xs font-medium text-[#475569] hover:text-red-700 min-h-[40px] inline-flex items-center gap-1"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Decline</span>
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <h2 className="font-display text-2xl font-semibold text-[#0F172A] pt-2">
+          People you liked ({likedProfiles.length})
+        </h2>
 
         {likedProfiles.length === 0 ? (
           <div className="card-elevated rounded-xl p-12 text-center space-y-4">

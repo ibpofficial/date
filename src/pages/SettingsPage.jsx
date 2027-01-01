@@ -6,6 +6,7 @@ import { auth } from '../firebase';
 import { useApp } from '../context/AppContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { containsTenDigitNumber } from '../utils/safetyGuard';
+import { getNotificationPermission } from '../utils/notifications';
 
 function ToggleSwitch({ checked, onChange, label, description, highlight = false }) {
   return (
@@ -40,7 +41,7 @@ function ToggleSwitch({ checked, onChange, label, description, highlight = false
 }
 
 export default function SettingsPage() {
-  const { user, updateUser, logout, deleteAccount, blockedIds, unblockUser } = useApp();
+  const { user, updateUser, logout, enablePushNotifications, blockedIds, unblockUser } = useApp();
   const { isInstalled, showInstructions, triggerInstall } = usePwaInstall();
   const navigate = useNavigate();
 
@@ -66,6 +67,7 @@ export default function SettingsPage() {
   const [hideCityFromPublic, setHideCityFromPublic] = useState(Boolean(user.hideCityFromPublic));
   const [verifiedOnly, setVerifiedOnly] = useState(true);
   const [notifications, setNotifications] = useState(user.notifications);
+  const [pushPerm, setPushPerm] = useState(() => getNotificationPermission());
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -456,9 +458,31 @@ export default function SettingsPage() {
 
           {/* Notifications */}
           <section className="card-elevated rounded-xl p-6 space-y-2">
-            <div className="flex items-center gap-2 text-[#0F172A] pb-1">
-              <Bell className="w-4 h-4" aria-hidden="true" />
-              <h2 className="font-display text-2xl font-semibold">Notifications</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+              <div className="flex items-center gap-2 text-[#0F172A]">
+                <Bell className="w-4 h-4" aria-hidden="true" />
+                <h2 className="font-display text-2xl font-semibold">Notifications</h2>
+              </div>
+              {pushPerm !== 'unsupported' && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const next = await enablePushNotifications();
+                    setPushPerm(next);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${
+                    pushPerm === 'granted'
+                      ? 'bg-[#DCFCE7] text-[#166534]'
+                      : 'bg-[#0F172A] text-white hover:bg-[#1E293B]'
+                  }`}
+                >
+                  {pushPerm === 'granted'
+                    ? 'PWA Notifications Enabled'
+                    : pushPerm === 'denied'
+                      ? 'Notifications Blocked in Browser'
+                      : 'Enable Mobile / PWA Notifications'}
+                </button>
+              )}
             </div>
 
             {[

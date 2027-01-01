@@ -78,6 +78,7 @@ export function formatProfileSections(profile) {
       interestedIn: profile?.interestedIn || 'Not specified',
       lookingFor: profile?.lookingFor || profile?.preferences?.lookingFor || 'Not specified',
       city: profile?.city || 'Not specified',
+      college: profile?.college || 'Not specified',
       pronouns: profile?.pronouns || 'Not specified',
       occupation: profile?.occupation || 'Not specified',
       education: profile?.education || 'Not specified',

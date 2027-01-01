@@ -58,6 +58,7 @@ function scoreProfileMatch(profile, rawQuery) {
     profile.lookingFor || '',
     profile.occupation || '',
     profile.education || '',
+    profile.college || '',
     interests,
     archetype,
   ]

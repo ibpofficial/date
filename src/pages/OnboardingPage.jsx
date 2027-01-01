@@ -59,7 +59,8 @@ export default function OnboardingPage() {
   const [age, setAge] = useState(String(user.age || ''));
   const [gender, setGender] = useState(user.gender || 'Man');
   const [interestedIn, setInterestedIn] = useState(user.interestedIn || 'Women');
-  const [city, setCity] = useState(user.city || '');
+  const [city, setCity] = useState(user.city || 'Jaipur');
+  const [college, setCollege] = useState(user.college || '');
   const [height, setHeight] = useState(user.looks?.height || "5'8\" (173 cm)");
   const [build, setBuild] = useState(user.looks?.build || 'Average');
   const [style, setStyle] = useState(user.looks?.style || 'Minimalist & Clean');
@@ -105,7 +106,8 @@ export default function OnboardingPage() {
       age: Number(age) || user.age,
       gender,
       interestedIn,
-      city: city.trim() || user.city,
+      city: city.trim() || user.city || 'Jaipur',
+      college: college.trim() || user.college || '',
       looks: { height, build, style, lookDescription: lookDescription.trim() },
       psychologyProfile: vibe,
     });
@@ -169,7 +171,7 @@ export default function OnboardingPage() {
       setError('Only users aged 18 to 35 are allowed.');
       return;
     }
-    if ([name, city, lookDescription].some((f) => containsTenDigitNumber(f))) {
+    if ([name, city, college, lookDescription].some((f) => containsTenDigitNumber(f))) {
       setError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
       return;
     }
@@ -219,7 +221,8 @@ export default function OnboardingPage() {
       age: Number(age) || user.age,
       gender,
       interestedIn,
-      city: city.trim() || user.city || '',
+      city: city.trim() || user.city || 'Jaipur',
+      college: college.trim() || user.college || '',
       looks: {
         height,
         build,
@@ -408,9 +411,29 @@ export default function OnboardingPage() {
                     </div>
                   </div>
 
-                  <div>
-                    <label htmlFor="v-city" className="block text-xs font-medium text-slate-600 mb-1">City *</label>
-                    <input id="v-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="e.g. Jaipur" className="w-full px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200 text-sm min-h-[44px]" />
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label htmlFor="v-city" className="block text-xs font-medium text-slate-600 mb-1">Location *</label>
+                      <select
+                        id="v-city"
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200 text-sm min-h-[44px]"
+                      >
+                        <option value="Jaipur">Jaipur</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="v-college" className="block text-xs font-medium text-slate-600 mb-1">College Name *</label>
+                      <input
+                        id="v-college"
+                        type="text"
+                        value={college}
+                        onChange={(e) => setCollege(e.target.value)}
+                        placeholder="e.g. VGU Jaipur"
+                        className="w-full px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200 text-sm min-h-[44px]"
+                      />
+                    </div>
                   </div>
 
                   {/* Height & Appearance Options */}

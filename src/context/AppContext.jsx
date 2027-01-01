@@ -13,6 +13,11 @@ import { auth, db, googleProvider } from '../firebase';
 import { INITIAL_USER } from '../data/demoData';
 import { toStoredPhotos } from '../utils/photos';
 import { validateSafeText } from '../utils/safetyGuard';
+import {
+  showPwaNotification,
+  requestNotificationPermission,
+  registerFcmPushToken,
+} from '../utils/notifications';
 
 const AppContext =
   (import.meta.env.DEV && globalThis.__UNBLUR_APP_CONTEXT__) ||
@@ -264,6 +269,7 @@ export function AppProvider({ children }) {
         ageRange: user.preferences?.ageRange || [18, 99],
         lookingFor: user.preferences?.lookingFor || '',
         city: user.city || '',
+        college: user.college || '',
         pronouns: user.pronouns || '',
         bio: user.bio || '',
         occupation: user.occupation || '',
@@ -632,6 +638,7 @@ export function AppProvider({ children }) {
           ageRange: finalData.preferences?.ageRange || user.preferences?.ageRange || [18, 99],
           lookingFor: finalData.preferences?.lookingFor || user.preferences?.lookingFor || '',
           city: finalData.city || user.city || '',
+          college: finalData.college || user.college || '',
           pronouns: finalData.pronouns || user.pronouns || '',
           bio: finalData.bio || user.bio || '',
           occupation: finalData.occupation || user.occupation || '',
@@ -786,6 +793,28 @@ export function AppProvider({ children }) {
     await update(ref(db, `reveals/${pairKey}`), { [user.id]: Boolean(value) });
   };
 
+  const requestImageAccess = async (pairKey) => {
+    if (!db || !user.id) return;
+    await set(ref(db, `reveals/${pairKey}/requests/${user.id}`), Date.now());
+  };
+
+  const grantImageAccess = async (pairKey, granteeUid, durationMinutes) => {
+    if (!db || !user.id) return;
+    const expiresAt = Date.now() + Number(durationMinutes) * 60_000;
+    await set(ref(db, `reveals/${pairKey}/grants/${user.id}`), {
+      granteeUid,
+      durationMinutes: Number(durationMinutes),
+      expiresAt,
+      grantedAt: Date.now(),
+    });
+    await remove(ref(db, `reveals/${pairKey}/requests/${granteeUid}`)).catch(() => {});
+  };
+
+  const revokeImageAccess = async (pairKey) => {
+    if (!db || !user.id) return;
+    await remove(ref(db, `reveals/${pairKey}/grants/${user.id}`));
+  };
+
   const setSparkConsent = async (pairKey, value) => {
     if (!db || !user.id) return;
     await update(ref(db, `sparkConsent/${pairKey}`), { [user.id]: Boolean(value) });
@@ -854,6 +883,12 @@ export function AppProvider({ children }) {
           userConsentedReveal: userConsented,
           matchConsentedReveal: matchConsented,
           isRevealed: userConsented && matchConsented,
+          imageAccess: {
+            iRequested: Boolean(rev.requests?.[user.id]),
+            otherRequested: Boolean(rev.requests?.[otherUid]),
+            myGrantToOther: rev.grants?.[user.id] || null,
+            otherGrantToMe: rev.grants?.[otherUid] || null,
+          },
           userConsentedSpark: Boolean(sparkC[user.id]),
           bothSparkEnabled: Boolean(sparkC[user.id] && sparkC[otherUid]),
           lastActive: otherProfile.lastActive || 'recently',
@@ -890,6 +925,126 @@ export function AppProvider({ children }) {
     });
   }, [discoverableProfiles, likedIds, connectionsMap, user.id]);
 
+  const [inAppNotifications, setInAppNotifications] = useState([]);
+  const seenIncomingRef = useRef(new Set());
+  const seenAcceptedRef = useRef(new Set());
+  const seenImageReqRef = useRef(new Set());
+  const seenImageGrantRef = useRef(new Set());
+  const notifInitializedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user.id || user.id === 'user-self') {
+      seenIncomingRef.current = new Set();
+      seenAcceptedRef.current = new Set();
+      seenImageReqRef.current = new Set();
+      seenImageGrantRef.current = new Set();
+      notifInitializedRef.current = false;
+      return;
+    }
+
+    const incomingKeys = pendingIncoming.map((r) => r.pairKey);
+    const acceptedKeys = Object.entries(connectionsMap)
+      .filter(([, conn]) => conn.status === 'accepted')
+      .map(([pairKey]) => pairKey);
+
+    if (!notifInitializedRef.current) {
+      if (Object.keys(connectionsMap).length > 0 || publicProfiles.length > 0) {
+        incomingKeys.forEach((k) => seenIncomingRef.current.add(k));
+        acceptedKeys.forEach((k) => seenAcceptedRef.current.add(k));
+        chats.forEach((c) => {
+          if (c.imageAccess?.otherRequested) seenImageReqRef.current.add(`${c.pairKey}:${c.otherUid}`);
+          if (c.imageAccess?.otherGrantToMe?.grantedAt) {
+            seenImageGrantRef.current.add(`${c.pairKey}:${c.imageAccess.otherGrantToMe.grantedAt}`);
+          }
+        });
+        notifInitializedRef.current = true;
+      }
+      return;
+    }
+
+    const notifyEnabled = user.notifications?.newMatch !== false;
+
+    for (const req of pendingIncoming) {
+      if (!seenIncomingRef.current.has(req.pairKey)) {
+        seenIncomingRef.current.add(req.pairKey);
+        if (notifyEnabled) {
+          const item = {
+            id: `like-${req.pairKey}-${Date.now()}`,
+            title: 'Someone liked your profile',
+            body: `${req.codename} sent you a like! Tap to view.`,
+            url: '/liked',
+          };
+          setInAppNotifications((prev) => [item, ...prev].slice(0, 5));
+          showPwaNotification({ ...item, tag: `like-${req.pairKey}` });
+        }
+      }
+    }
+
+    for (const pairKey of acceptedKeys) {
+      if (!seenAcceptedRef.current.has(pairKey)) {
+        seenAcceptedRef.current.add(pairKey);
+        const conn = connectionsMap[pairKey];
+        if (conn?.fromUid === user.id && notifyEnabled) {
+          const otherUid = conn.toUid;
+          const other = publicProfiles.find((p) => p.uid === otherUid);
+          const item = {
+            id: `acc-${pairKey}-${Date.now()}`,
+            title: 'Request Accepted ✨',
+            body: `${other?.codename || 'Your match'} accepted your request! Start chatting.`,
+            url: `/chat/${pairKey}`,
+          };
+          setInAppNotifications((prev) => [item, ...prev].slice(0, 5));
+          showPwaNotification({ ...item, tag: `accept-${pairKey}` });
+        }
+      }
+    }
+
+    for (const c of chats) {
+      const reqKey = `${c.pairKey}:${c.otherUid}`;
+      if (c.imageAccess?.otherRequested && !seenImageReqRef.current.has(reqKey)) {
+        seenImageReqRef.current.add(reqKey);
+        const item = {
+          id: `imgreq-${c.pairKey}-${Date.now()}`,
+          title: 'Image Access Request',
+          body: `${c.codename} requested temporary access to your image.`,
+          url: `/chat/${c.pairKey}`,
+        };
+        setInAppNotifications((prev) => [item, ...prev].slice(0, 5));
+        showPwaNotification({ ...item, tag: `imgreq-${c.pairKey}` });
+      }
+      const grant = c.imageAccess?.otherGrantToMe;
+      if (grant?.grantedAt && grant.expiresAt > Date.now()) {
+        const grantKey = `${c.pairKey}:${grant.grantedAt}`;
+        if (!seenImageGrantRef.current.has(grantKey)) {
+          seenImageGrantRef.current.add(grantKey);
+          const item = {
+            id: `imggrant-${c.pairKey}-${Date.now()}`,
+            title: 'Temporary Image Access Granted',
+            body: `${c.codename} shared image access with you for ${grant.durationMinutes} min.`,
+            url: `/chat/${c.pairKey}`,
+          };
+          setInAppNotifications((prev) => [item, ...prev].slice(0, 5));
+          showPwaNotification({ ...item, tag: `imggrant-${c.pairKey}` });
+        }
+      }
+    }
+  }, [isAuthenticated, user.id, user.notifications?.newMatch, pendingIncoming, connectionsMap, publicProfiles, chats]);
+
+  const dismissNotification = (id) => {
+    setInAppNotifications((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  const enablePushNotifications = async () => {
+    const perm = await requestNotificationPermission();
+    if (perm === 'granted') {
+      const fcmToken = await registerFcmPushToken();
+      if (fcmToken && db && auth?.currentUser) {
+        await set(ref(db, `users/${auth.currentUser.uid}/fcmTokens/${fcmToken}`), true).catch(() => {});
+      }
+    }
+    return perm;
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -920,6 +1075,9 @@ export function AppProvider({ children }) {
         sendMessage,
         addSparkMessage,
         setRevealConsent,
+        requestImageAccess,
+        grantImageAccess,
+        revokeImageAccess,
         setSparkConsent,
         blockedIds,
         blockUser,
@@ -927,6 +1085,9 @@ export function AppProvider({ children }) {
         blockChat: blockUser,
         reports,
         submitReport,
+        inAppNotifications,
+        dismissNotification,
+        enablePushNotifications,
       }}
     >
       {children}

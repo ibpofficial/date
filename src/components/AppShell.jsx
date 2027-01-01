@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Menu, X, Home, MessageSquare, Compass, Search, Heart, Shield, Settings, LogOut, User } from 'lucide-react';
+import { Menu, X, Home, MessageSquare, Compass, Search, Heart, Shield, Settings, LogOut, User, Bell } from 'lucide-react';
 import { useApp, isAdminEmail } from '../context/AppContext';
 import UnblurLogo from './UnblurLogo';
 
@@ -28,8 +28,8 @@ export default function AppShell({ children }) {
     setMobileOpen(false);
     navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
   };
-  const { user, logout, likedProfiles } = useApp();
-  const likedCount = likedProfiles?.length || 0;
+  const { user, logout, likedProfiles, pendingIncoming, inAppNotifications, dismissNotification } = useApp();
+  const likedCount = (likedProfiles?.length || 0) + (pendingIncoming?.length || 0);
   const isAdmin = Boolean(user.isAdmin || isAdminEmail(user.email));
 
   const handleLogout = async () => {
@@ -213,6 +213,32 @@ export default function AppShell({ children }) {
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 md:py-8 md:pb-8 relative z-10">
+        {inAppNotifications.length > 0 && (
+          <div className="mb-4 space-y-2">
+            {inAppNotifications.map((n) => (
+              <div
+                key={n.id}
+                className="rounded-xl bg-[#0F172A] text-white px-4 py-3 flex items-center justify-between gap-3 shadow-md"
+              >
+                <Link to={n.url} className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <Bell className="w-4 h-4 text-rose-400 flex-shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold truncate">{n.title}</p>
+                    <p className="text-xs text-slate-300 truncate">{n.body}</p>
+                  </div>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => dismissNotification(n.id)}
+                  aria-label="Dismiss notification"
+                  className="p-1 text-slate-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         {children}
       </main>
 

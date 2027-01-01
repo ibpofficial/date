@@ -325,6 +325,7 @@ export default function MatchDetailPage() {
                     { label: 'Looking For', value: sections.about.lookingFor },
                     { label: 'Occupation', value: sections.about.occupation },
                     { label: 'Education', value: sections.about.education },
+                    { label: 'College', value: sections.about.college },
                     { label: 'Languages', value: sections.about.languages },
                     { label: 'City', value: sections.about.city },
                     { label: 'Height', value: sections.about.height },

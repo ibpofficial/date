@@ -1,6 +1,5 @@
 import { auth } from '../firebase';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 const memoryCache = new Map();
 let inFlightController = null;
 
@@ -18,7 +17,7 @@ export async function generateUniqueSituationalQuestion(category = 'emotional_in
   const timeoutId = setTimeout(() => controller.abort(), 5000);
   try {
     const headers = await getAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/ai/question`, {
+    const res = await fetch('/api/ai/question', {
       method: 'POST',
       headers,
       signal: controller.signal,
@@ -55,30 +54,34 @@ export async function getSparkSuggestions({
   recentMessages = [],
   situation = 'new_chat',
   topic = '',
+  matchName = '',
+  forceFresh = false,
 }) {
-  if (memoryCache.has(cacheKey)) {
+  if (!forceFresh && memoryCache.has(cacheKey)) {
     return memoryCache.get(cacheKey);
   }
-  try {
-    const stored = sessionStorage.getItem(`spark:${cacheKey}`);
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      memoryCache.set(cacheKey, parsed);
-      return parsed;
+  if (!forceFresh) {
+    try {
+      const stored = sessionStorage.getItem(`spark:${cacheKey}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        memoryCache.set(cacheKey, parsed);
+        return parsed;
+      }
+    } catch {
+      // Ignore storage errors
     }
-  } catch {
-    // Ignore storage errors
   }
 
   if (inFlightController) {
     inFlightController.abort();
   }
   inFlightController = new AbortController();
-  const timeoutId = setTimeout(() => inFlightController?.abort(), 5000);
+  const timeoutId = setTimeout(() => inFlightController?.abort(), 8000);
 
   try {
     const headers = await getAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/ai/icebreaker`, {
+    const res = await fetch('/api/ai/icebreaker', {
       method: 'POST',
       headers,
       signal: inFlightController.signal,
@@ -88,6 +91,8 @@ export async function getSparkSuggestions({
         recentMessages: recentMessages.slice(-10),
         situation,
         topic,
+        matchName,
+        nonce: forceFresh ? Date.now() : 0,
       }),
     });
     clearTimeout(timeoutId);
