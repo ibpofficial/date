@@ -22,6 +22,8 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  try {
+
   const user = await verifyFirebaseToken(req);
   if (!user) {
     return res.status(401).json({ error: 'Unauthorized: valid Firebase ID token required' });
@@ -246,4 +248,8 @@ export default async function handler(req, res) {
     helpline: gateResult.helpline,
     messageId: newMsgRef.key,
   });
+  } catch (err) {
+    console.error('[api/chat/send] error:', err?.message || err);
+    return res.status(500).json({ error: err?.message || 'Internal server error while sending message.' });
+  }
 }
