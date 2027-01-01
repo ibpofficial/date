@@ -1,6 +1,11 @@
 import { handleCors } from '../../_lib/cors.js';
 import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { getAdminDb, isFirebaseAdminConfigured } from '../../_lib/firebaseAdmin.js';
 import { isSupabaseConfigured, deleteFromSupabase } from '../../_lib/supabase.js';
+
+const FIREBASE_DB_URL = (
+  process.env.FIREBASE_DATABASE_URL || 'https://unblur-1852a-default-rtdb.firebaseio.com'
+).replace(/\/$/, '');
 
 export default async function handler(req, res) {
   if (handleCors(req, res)) return;
@@ -18,14 +23,20 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'photoId is required' });
   }
 
-  if (!isSupabaseConfigured()) {
-    return res.status(200).json({ ok: true });
+  if (isFirebaseAdminConfigured()) {
+    await getAdminDb().ref(`privatePhotos/${user.uid}/${photoId}`).remove().catch(() => {});
+  } else {
+    await fetch(`${FIREBASE_DB_URL}/privatePhotos/${user.uid}/${photoId}.json?auth=${user.idToken}`, {
+      method: 'DELETE',
+    }).catch(() => {});
   }
 
-  await deleteFromSupabase([
-    `originals/${user.uid}/${photoId}.jpg`,
-    `blurred/${user.uid}/${photoId}.jpg`,
-  ]);
+  if (isSupabaseConfigured()) {
+    await deleteFromSupabase([
+      `originals/${user.uid}/${photoId}.jpg`,
+      `blurred/${user.uid}/${photoId}.jpg`,
+    ]);
+  }
 
   return res.status(200).json({ ok: true });
 }

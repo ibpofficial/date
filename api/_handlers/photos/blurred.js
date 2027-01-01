@@ -1,7 +1,12 @@
 import { handleCors } from '../../_lib/cors.js';
 import { verifyFirebaseToken } from '../../_lib/auth.js';
 import { checkRateLimit } from '../../_lib/rateLimit.js';
+import { getAdminDb, isFirebaseAdminConfigured } from '../../_lib/firebaseAdmin.js';
 import { isSupabaseConfigured, createSignedSupabaseUrl } from '../../_lib/supabase.js';
+
+const FIREBASE_DB_URL = (
+  process.env.FIREBASE_DATABASE_URL || 'https://unblur-1852a-default-rtdb.firebaseio.com'
+).replace(/\/$/, '');
 
 export default async function handler(req, res) {
   if (handleCors(req, res)) return;
@@ -24,7 +29,27 @@ export default async function handler(req, res) {
   }
 
   if (!isSupabaseConfigured()) {
-    return res.status(503).json({ error: 'Photo storage is not configured on the server yet.' });
+    const urlsByPhotoId = {};
+    if (isFirebaseAdminConfigured()) {
+      const snap = await getAdminDb().ref(`blurredPhotos/${targetUid}`).get().catch(() => null);
+      const val = snap?.val() || {};
+      for (const pid of photoIds.slice(0, 6)) {
+        if (val[pid]) urlsByPhotoId[pid] = val[pid];
+      }
+    } else {
+      const r = await fetch(`${FIREBASE_DB_URL}/blurredPhotos/${targetUid}.json?auth=${user.idToken}`);
+      if (r.ok) {
+        const val = (await r.json()) || {};
+        for (const pid of photoIds.slice(0, 6)) {
+          if (val[pid]) urlsByPhotoId[pid] = val[pid];
+        }
+      }
+    }
+    return res.status(200).json({
+      urlsByPhotoId,
+      signedUrls: Object.values(urlsByPhotoId),
+      expiresInSeconds: 3600,
+    });
   }
 
   // Fresh 1-hour signed URLs, keyed by photoId so one missing photo cannot

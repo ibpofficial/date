@@ -1,6 +1,7 @@
 import { handleCors } from '../../_lib/cors.js';
 import { verifyFirebaseToken } from '../../_lib/auth.js';
 import { checkRateLimit } from '../../_lib/rateLimit.js';
+import { getAdminDb, isFirebaseAdminConfigured } from '../../_lib/firebaseAdmin.js';
 import { isSupabaseConfigured, createSignedSupabaseUrl } from '../../_lib/supabase.js';
 
 const FIREBASE_DB_URL = (
@@ -51,15 +52,42 @@ export default async function handler(req, res) {
     }
   }
 
-  if (!isSupabaseConfigured()) {
-    return res.status(503).json({ error: 'Supabase Storage is not configured.' });
+  if (isSupabaseConfigured()) {
+    const signedUrls = await Promise.all(
+      photoIds.slice(0, 6).map((pid) => createSignedSupabaseUrl(`originals/${targetUid}/${pid}.jpg`, 90))
+    );
+    return res.status(200).json({
+      signedUrls: signedUrls.filter(Boolean),
+    });
   }
 
-  const signedUrls = await Promise.all(
-    photoIds.slice(0, 6).map((pid) => createSignedSupabaseUrl(`originals/${targetUid}/${pid}.jpg`, 90))
-  );
+  // Firebase RTDB privatePhotos storage
+  const ids = photoIds.slice(0, 6);
+  let signedUrls = [];
+  if (isFirebaseAdminConfigured()) {
+    const adminDb = getAdminDb();
+    const snaps = await Promise.all(
+      ids.map((pid) => adminDb.ref(`privatePhotos/${targetUid}/${pid}`).get().catch(() => null))
+    );
+    signedUrls = snaps.map((s) => (s?.exists() ? s.val() : null)).filter(Boolean);
+  } else if (process.env.FIREBASE_DATABASE_SECRET) {
+    const secret = process.env.FIREBASE_DATABASE_SECRET;
+    signedUrls = (
+      await Promise.all(
+        ids.map(async (pid) => {
+          const r = await fetch(`${FIREBASE_DB_URL}/privatePhotos/${targetUid}/${pid}.json?auth=${secret}`);
+          if (!r.ok) return null;
+          return r.json();
+        })
+      )
+    ).filter(Boolean);
+  } else {
+    return res.status(503).json({
+      error: 'Server Firebase credentials are not configured to read private photos.',
+    });
+  }
 
   return res.status(200).json({
-    signedUrls: signedUrls.filter(Boolean),
+    signedUrls,
   });
 }

@@ -81,6 +81,7 @@ export async function performAccountDeletion({ uid, adminDb, adminAuth, storage 
   updates[`blocks/${uid}`] = null;
   updates[`userConnections/${uid}`] = null;
   updates[`blurredPhotos/${uid}`] = null;
+  updates[`privatePhotos/${uid}`] = null;
 
   // Entries in other users' blocks and likes lists
   const allBlocks = allBlocksSnap.val() || {};
@@ -133,6 +134,7 @@ export async function performAccountDeletion({ uid, adminDb, adminAuth, storage 
     adminDb.ref(`blocks/${uid}`).get(),
     adminDb.ref(`userConnections/${uid}`).get(),
     adminDb.ref(`blurredPhotos/${uid}`).get(),
+    adminDb.ref(`privatePhotos/${uid}`).get(),
   ]);
   if (verifySnaps.some((s) => s.exists())) {
     throw new Error('Some database records could not be removed. Please retry.');

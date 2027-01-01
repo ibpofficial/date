@@ -111,6 +111,12 @@
     "bannedEmails": {
       ".read": "auth != null && auth.token.admin === true",
       ".write": false
+    },
+    "privatePhotos": {
+      "$uid": {
+        ".read": false,
+        ".write": "auth != null && auth.uid === $uid"
+      }
     }
   }
 }

@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { handleCors } from '../../_lib/cors.js';
 import { verifyFirebaseToken } from '../../_lib/auth.js';
 import { checkRateLimit } from '../../_lib/rateLimit.js';
+import { getAdminDb, isFirebaseAdminConfigured } from '../../_lib/firebaseAdmin.js';
 import {
   isSupabaseConfigured,
   uploadToSupabase,
@@ -11,6 +12,9 @@ import {
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const FIREBASE_DB_URL = (
+  process.env.FIREBASE_DATABASE_URL || 'https://unblur-1852a-default-rtdb.firebaseio.com'
+).replace(/\/$/, '');
 
 export default async function handler(req, res) {
   if (handleCors(req, res)) return;
@@ -38,10 +42,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Strip EXIF metadata and normalize orientation
+    // Strip EXIF metadata, normalize orientation, and cap size for fast Firebase storage
     const cleanOriginal = await sharp(rawBuffer)
       .rotate()
-      .jpeg({ quality: 88 })
+      .resize({ width: 960, withoutEnlargement: true })
+      .jpeg({ quality: 82 })
       .toBuffer();
 
     // Irreversible server-side blur: shrink to 20px wide, enlarge, apply Gaussian blur
@@ -53,12 +58,29 @@ export default async function handler(req, res) {
       .toBuffer();
 
     const photoId = crypto.randomUUID();
+    const blurredDataUrl = `data:image/jpeg;base64,${blurredBuffer.toString('base64')}`;
 
     if (!isSupabaseConfigured()) {
-      const blurredDataUrl = `data:image/jpeg;base64,${blurredBuffer.toString('base64')}`;
+      const originalDataUrl = `data:image/jpeg;base64,${cleanOriginal.toString('base64')}`;
+      if (isFirebaseAdminConfigured()) {
+        await getAdminDb().ref(`privatePhotos/${user.uid}/${photoId}`).set(originalDataUrl);
+      } else {
+        const putRes = await fetch(
+          `${FIREBASE_DB_URL}/privatePhotos/${user.uid}/${photoId}.json?auth=${user.idToken}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(originalDataUrl),
+          }
+        );
+        if (!putRes.ok) {
+          throw new Error('Could not save private photo to Firebase.');
+        }
+      }
+
       return res.status(200).json({
         photoId,
-        storageMode: 'rtdb',
+        storageMode: 'firebase',
         signedBlurredUrl: blurredDataUrl,
         blurredDataUrl,
         expiresInSeconds: 0,
