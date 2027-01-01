@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "602615497902",
+    "firebase_url": "https://unblur-1852a-default-rtdb.firebaseio.com",
+    "project_id": "unblur-1852a",
+    "storage_bucket": "unblur-1852a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:602615497902:android:bc8f6d072c1fe4b167993f",
+        "android_client_info": {
+          "package_name": "com.unblur.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "602615497902-mlcha7j11jfemecl965rlrb5qlkkglhj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCooolIxDYiTmJ3IRHSNcmuakZg8fsxuzQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "602615497902-mlcha7j11jfemecl965rlrb5qlkkglhj.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
