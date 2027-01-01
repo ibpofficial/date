@@ -3,7 +3,7 @@
   "appName": "unblur",
   "webDir": "dist",
   "server": {
-    "url": "https://unblurme.vercel.app",
+    "url": "https://unblurr-xi.vercel.app",
     "androidScheme": "https"
   },
   "plugins": {

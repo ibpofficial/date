@@ -5,7 +5,7 @@ import './index.css';
 import App from './App.jsx';
 
 const NATIVE_API_BASE = (
-  import.meta.env.VITE_API_BASE_URL || 'https://unblurme.vercel.app'
+  import.meta.env.VITE_API_BASE_URL || 'https://unblurr-xi.vercel.app'
 ).replace(/\/$/, '');
 
 if (Capacitor.isNativePlatform() && typeof window !== 'undefined') {
