@@ -81,7 +81,7 @@ export default function LikedPage() {
                 No mutual matches yet. When both of you accept, your match blooms here with an Open DM button.
               </div>
             ) : (
-              <div className="grid md:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {chats.map((chat) => {
                   const p = chat.otherProfile || {};
                   const avatar =
@@ -92,20 +92,28 @@ export default function LikedPage() {
                   return (
                     <article
                       key={chat.pairKey}
-                      className="relative rounded-2xl p-5 space-y-4 border-2 border-emerald-300 ring-2 ring-rose-100 bg-gradient-to-br from-emerald-50/50 via-white to-rose-50/40 shadow-sm"
+                      className="relative overflow-hidden rounded-2xl p-4 space-y-3 border border-rose-200/90 ring-1 ring-emerald-200/70 bg-gradient-to-br from-rose-50/60 via-white to-emerald-50/60 shadow-xs"
                     >
-                      <span aria-hidden="true" className="absolute -top-2.5 -left-2 text-base select-none">🌸</span>
-                      <span aria-hidden="true" className="absolute -top-2.5 -right-2 text-base select-none">🌷</span>
+                      <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2.5 text-sm opacity-75 select-none">🌸</span>
+                      <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-3 text-xs opacity-65 select-none">🌷</span>
 
-                      <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center justify-between gap-2.5 pr-5">
                         <div className="flex items-center gap-3 min-w-0">
-                          <img
-                            src={avatar}
-                            alt={chat.codename}
-                            className="w-14 h-14 rounded-full object-cover border-2 border-emerald-300 bg-white flex-shrink-0"
-                          />
+                          <div className="relative flex-shrink-0">
+                            <img
+                              src={avatar}
+                              alt={chat.codename}
+                              className="w-12 h-12 rounded-full object-cover border-2 border-emerald-300 ring-2 ring-rose-100 bg-white"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-white border border-rose-200 flex items-center justify-center text-[9px]"
+                            >
+                              🌺
+                            </span>
+                          </div>
                           <div className="min-w-0">
-                            <h3 className="font-display text-xl font-semibold text-[#0F172A] truncate">
+                            <h3 className="font-display text-lg font-semibold text-[#0F172A] truncate">
                               {chat.codename}{chat.age ? `, ${chat.age}` : ''}
                             </h3>
                             <p className="text-xs text-[#64748B] truncate">
@@ -113,29 +121,29 @@ export default function LikedPage() {
                             </p>
                           </div>
                         </div>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-semibold flex-shrink-0">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold flex-shrink-0">
                           <Flower2 className="w-3 h-3" aria-hidden="true" />
                           <span>Matched</span>
                         </span>
                       </div>
 
                       {p.bio && (
-                        <p className="text-xs text-[#0F172A] bg-white/85 border border-emerald-200/80 rounded-xl p-3 leading-relaxed line-clamp-2">
+                        <p className="text-xs text-[#0F172A] bg-white/85 border border-rose-100 rounded-xl px-3 py-2 leading-relaxed line-clamp-2">
                           &ldquo;{p.bio}&rdquo;
                         </p>
                       )}
 
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
                         <Link
                           to={`/chat/${chat.pairKey}`}
-                          className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold min-h-[44px] shadow-md shadow-emerald-600/20 transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold min-h-[38px] shadow-sm shadow-emerald-600/20 transition-colors"
                         >
-                          <Flower2 className="w-4 h-4" aria-hidden="true" />
+                          <Flower2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Open DM 🌸</span>
                         </Link>
                         <Link
                           to={`/profile/${chat.otherUid}`}
-                          className="px-4 py-2.5 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] min-h-[44px] inline-flex items-center"
+                          className="px-3.5 py-2 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#0F172A] min-h-[38px] inline-flex items-center"
                         >
                           Profile
                         </Link>

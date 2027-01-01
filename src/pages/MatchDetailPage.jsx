@@ -165,17 +165,23 @@ export default function MatchDetailPage() {
       </header>
 
       <div
-        className={`relative w-full h-56 sm:h-72 bg-[#E2E8F0] border-b flex items-center justify-center overflow-hidden ${
-          isMatched ? 'border-b-4 border-emerald-400 ring-4 ring-rose-100' : 'border-[#E2E8F0]'
+        className={`relative w-full h-48 sm:h-60 border-b flex items-center justify-center overflow-hidden ${
+          isMatched
+            ? 'bg-gradient-to-br from-rose-50 via-amber-50/40 to-emerald-50 border-b-2 border-emerald-300'
+            : 'bg-gradient-to-br from-slate-100 via-rose-50/40 to-sky-50/60 border-[#E2E8F0]'
         }`}
       >
-        {isMatched && (
-          <>
-            <span aria-hidden="true" className="absolute top-3 left-3 z-10 text-xl select-none">🌸</span>
-            <span aria-hidden="true" className="absolute bottom-3 left-3 z-10 text-xl select-none">🌷</span>
-            <span aria-hidden="true" className="absolute bottom-3 right-3 z-10 text-xl select-none">🌺</span>
-          </>
-        )}
+        {/* Soft floral & sparkle backdrop */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden select-none">
+          <span className="absolute top-4 left-6 text-2xl opacity-75 rotate-[-12deg]">🌸</span>
+          <span className="absolute top-10 left-[22%] text-lg opacity-55 rotate-[15deg] hidden sm:inline">🌼</span>
+          <span className="absolute bottom-5 left-8 text-xl opacity-70 rotate-[8deg]">🌷</span>
+          <span className="absolute bottom-4 left-[28%] text-base opacity-50 hidden sm:inline">🪷</span>
+          <span className="absolute top-12 right-[22%] text-lg opacity-55 rotate-[-10deg] hidden sm:inline">🌺</span>
+          <span className="absolute bottom-5 right-8 text-2xl opacity-75 rotate-[12deg]">🌺</span>
+          <span className="absolute bottom-12 right-[14%] text-base opacity-60">✨</span>
+        </div>
+
         {blurredUrls.length > 0 ? (
           <div className="w-full h-full grid grid-cols-3 gap-1">
             {blurredUrls.slice(0, 3).map((url, idx) => (
@@ -188,32 +194,54 @@ export default function MatchDetailPage() {
             ))}
           </div>
         ) : (
-          <img
-            src={profile.profileAvatar || profile.selectedAvatar || buildAvatarUrl('adventurer', profile.uid || 'unblur')}
-            alt={sections.about.nickname}
-            className={`w-28 h-28 rounded-full object-cover border-4 bg-white shadow-md ${
-              isMatched ? 'border-emerald-400 ring-4 ring-rose-200' : 'border-white'
-            }`}
-          />
+          <div className="relative z-10 flex items-center justify-center gap-3 sm:gap-5 px-4">
+            <img
+              src={buildAvatarUrl('lorelei', `${profile.uid || profile.codename}-a`)}
+              alt=""
+              aria-hidden="true"
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-white/90 bg-rose-50 shadow-sm opacity-85 -rotate-6"
+            />
+            <div className="relative">
+              <img
+                src={profile.profileAvatar || profile.selectedAvatar || buildAvatarUrl('adventurer', profile.uid || 'unblur')}
+                alt={sections.about.nickname}
+                className={`w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-4 bg-white shadow-lg ${
+                  isMatched ? 'border-emerald-400 ring-4 ring-rose-200/80' : 'border-white ring-4 ring-rose-100/70'
+                }`}
+              />
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-white border border-rose-200 shadow-sm flex items-center justify-center text-sm"
+              >
+                {isMatched ? '🌸' : '🌷'}
+              </span>
+            </div>
+            <img
+              src={buildAvatarUrl('notionists', `${profile.uid || profile.codename}-b`)}
+              alt=""
+              aria-hidden="true"
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full object-cover border-2 border-white/90 bg-emerald-50 shadow-sm opacity-85 rotate-6"
+            />
+          </div>
         )}
-        <div className="absolute top-4 right-4 sm:right-8 px-3 py-1.5 rounded-full bg-white/95 border border-[#E2E8F0] text-xs font-medium text-[#0F172A] flex items-center gap-1.5 shadow-sm">
-          <Lock className="w-3.5 h-3.5 text-[#475569]" aria-hidden="true" />
+        <div className="absolute top-3 right-3 sm:right-6 z-10 px-2.5 py-1 rounded-full bg-white/95 border border-[#E2E8F0] text-[11px] font-medium text-[#0F172A] flex items-center gap-1.5 shadow-sm">
+          <Lock className="w-3 h-3 text-[#475569]" aria-hidden="true" />
           <span>Photos Hidden Until Timed Access</span>
         </div>
       </div>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 pb-28 md:pb-10 space-y-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8 pb-28 md:pb-10 space-y-6">
         <div
-          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-5 pb-6 ${
+          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 ${
             isMatched
-              ? 'relative rounded-2xl border-2 border-emerald-300 ring-2 ring-rose-100 bg-gradient-to-br from-emerald-50/40 via-white to-rose-50/40 p-5'
+              ? 'relative overflow-hidden rounded-2xl border border-emerald-300 ring-2 ring-rose-100 bg-gradient-to-br from-emerald-50/40 via-white to-rose-50/50 p-4 sm:p-5'
               : 'border-b border-[#E2E8F0]'
           }`}
         >
           {isMatched && (
             <>
-              <span aria-hidden="true" className="absolute -top-3 -left-2 text-lg select-none">🌸</span>
-              <span aria-hidden="true" className="absolute -top-3 -right-2 text-lg select-none">🌺</span>
+              <span aria-hidden="true" className="absolute top-2 right-2.5 text-base opacity-80 select-none">🌸</span>
+              <span aria-hidden="true" className="absolute bottom-2 right-3 text-sm opacity-70 select-none">🌷</span>
             </>
           )}
           <div className="space-y-1.5">
