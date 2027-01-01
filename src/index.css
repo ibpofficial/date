@@ -23,6 +23,11 @@
     color: #0F172A;
   }
 
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
   h1, h2, h3, .font-display {
     font-family: var(--font-serif);
   }

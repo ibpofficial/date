@@ -1,3 +1,4 @@
+import { handleCors } from '../_lib/cors.js';
 import { verifyFirebaseToken } from '../_lib/auth.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 import { getAdminDb, isFirebaseAdminConfigured } from '../_lib/firebaseAdmin.js';
@@ -15,6 +16,7 @@ const BLOCK_REASONS = {
 };
 
 export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }

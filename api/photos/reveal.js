@@ -1,3 +1,4 @@
+import { handleCors } from '../_lib/cors.js';
 import { verifyFirebaseToken } from '../_lib/auth.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 import { isSupabaseConfigured, createSignedSupabaseUrl } from '../_lib/supabase.js';
@@ -24,6 +25,7 @@ async function checkTimedGrant(viewerUid, ownerUid, idToken) {
 }
 
 export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }

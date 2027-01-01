@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 import crypto from 'node:crypto';
+import { handleCors } from '../_lib/cors.js';
 import { verifyFirebaseToken } from '../_lib/auth.js';
 import { checkRateLimit } from '../_lib/rateLimit.js';
 import {
@@ -12,6 +13,7 @@ const MAX_BYTES = 4 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }

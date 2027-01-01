@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { handleCors } from '../_lib/cors.js';
 import { verifyFirebaseToken } from '../_lib/auth.js';
 import { getAdminAuth, getAdminDb, isFirebaseAdminConfigured } from '../_lib/firebaseAdmin.js';
 
@@ -10,6 +11,7 @@ export function hashEmail(email) {
 }
 
 export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
