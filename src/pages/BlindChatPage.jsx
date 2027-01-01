@@ -40,11 +40,38 @@ export default function BlindChatPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showTimedImage, setShowTimedImage] = useState(false);
   const [grantedImageUrl, setGrantedImageUrl] = useState('');
+  const [shieldBlurred, setShieldBlurred] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+
+  useEffect(() => {
+    if (!showTimedImage) {
+      setShieldBlurred(false);
+      return undefined;
+    }
+    const onBlur = () => setShieldBlurred(true);
+    const onFocus = () => setShieldBlurred(false);
+    const onVis = () => setShieldBlurred(document.hidden);
+    const onKeyDown = (e) => {
+      if (e.key === 'PrintScreen' || ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 's' || e.key.toLowerCase() === 'p'))) {
+        e.preventDefault();
+        setShieldBlurred(true);
+      }
+    };
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showTimedImage]);
 
   const chat = chats.find((c) => c.id === id);
 
@@ -352,11 +379,36 @@ export default function BlindChatPage() {
                     </button>
                   </div>
                   {grantedImageUrl ? (
-                    <img
-                      src={grantedImageUrl}
-                      alt={chat.codename}
-                      className="w-full h-72 object-cover rounded-xl border border-[#E2E8F0]"
-                    />
+                    <div
+                      className="relative overflow-hidden rounded-xl border border-[#E2E8F0] select-none"
+                      onContextMenu={(e) => e.preventDefault()}
+                    >
+                      <img
+                        src={grantedImageUrl}
+                        alt={chat.codename}
+                        draggable={false}
+                        className={`w-full h-72 object-cover transition-all duration-150 ${
+                          shieldBlurred ? 'blur-2xl scale-105' : ''
+                        }`}
+                        style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center -rotate-12 opacity-25 text-white text-xs font-bold tracking-widest drop-shadow"
+                      >
+                        {user.name || 'unblur'} · PRIVATE
+                      </div>
+                      {shieldBlurred && (
+                        <div
+                          onClick={() => setShieldBlurred(false)}
+                          className="absolute inset-0 bg-slate-950/75 text-white flex flex-col items-center justify-center gap-1 cursor-pointer p-4"
+                        >
+                          <Lock className="w-6 h-6" aria-hidden="true" />
+                          <span className="text-xs font-semibold">Privacy Shield Active</span>
+                          <span className="text-[11px] text-slate-300">Tap to resume viewing</span>
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <p className="text-sm text-[#64748B] py-12">No private image uploaded by {chat.codename} yet.</p>
                   )}

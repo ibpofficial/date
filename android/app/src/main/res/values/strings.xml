@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">unblur</string>
+    <string name="title_activity_main">unblur</string>
+    <string name="package_name">com.unblur.app</string>
+    <string name="custom_url_scheme">com.unblur.app</string>
+</resources>
