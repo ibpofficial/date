@@ -42,7 +42,13 @@ jobs:
           ./gradlew assembleDebug --stacktrace
 
       - name: Print Debug SHA-1
-        run: keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1
+        working-directory: android
+        run: |
+          if [ -f ~/.android/debug.keystore ]; then
+            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1 || true
+          else
+            ./gradlew signingReport | grep -A 3 "Variant: debug" || true
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
