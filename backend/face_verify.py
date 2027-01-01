@@ -1,22 +1,24 @@
 """
 Unblur Backend Security Service (FastAPI + OpenCV)
-1. POST /api/verify-face   -> Verifies live selfie matches ID/profile photo (liveness + 1 face).
-2. POST /api/upload-photo  -> Stores original privately on server; generates irreversibly blurred silhouette.
-3. GET  /api/blurred/{uid} -> Serves ONLY the irreversibly blurred silhouette (never the original).
-4. POST /api/reveal-photo  -> Returns original photo ONLY when both users have consented.
+All /api/* routes require a verified Firebase ID token (Authorization: Bearer <idToken>)
+and enforce per-user rate limits.
 """
 
 import os
 import json
 import re
+import time
 import urllib.request
+import urllib.error
+from collections import defaultdict
 from pathlib import Path
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, UploadFile, HTTPException
+from fastapi import Depends, FastAPI, File, Header, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+
 
 def _load_backend_env():
     env_path = Path(__file__).resolve().parent / ".env"
@@ -27,7 +29,15 @@ def _load_backend_env():
                 k, v = line.split("=", 1)
                 os.environ.setdefault(k.strip(), v.strip())
 
+
 _load_backend_env()
+
+FIREBASE_WEB_API_KEY = os.environ.get(
+    "FIREBASE_WEB_API_KEY", "AIzaSyCE0_rW2kt_zRXKAL4N3TM_QsZkTPpzdm4"
+)
+FIREBASE_DB_URL = os.environ.get(
+    "FIREBASE_DATABASE_URL", "https://unblur-1852a-default-rtdb.firebaseio.com"
+).rstrip("/")
 
 app = FastAPI(title="Unblur Security & Face Verification API")
 
@@ -48,6 +58,46 @@ BLURRED_DIR.mkdir(exist_ok=True)
 FACE_CASCADE = cv2.CascadeClassifier(
     cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
 )
+
+_rate_buckets: dict[str, list[float]] = defaultdict(list)
+
+
+def enforce_rate_limit(bucket_key: str, max_requests: int = 15, window_sec: int = 60):
+    now = time.time()
+    recent = [t for t in _rate_buckets[bucket_key] if now - t < window_sec]
+    if len(recent) >= max_requests:
+        raise HTTPException(status_code=429, detail="Too many requests. Please slow down.")
+    recent.append(now)
+    _rate_buckets[bucket_key] = recent
+
+
+def verify_firebase_token(authorization: str | None = Header(default=None)) -> dict:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Missing Bearer Firebase ID token.")
+    id_token = authorization[7:].strip()
+    if not id_token:
+        raise HTTPException(status_code=401, detail="Empty Firebase ID token.")
+
+    url = f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={FIREBASE_WEB_API_KEY}"
+    payload = json.dumps({"idToken": id_token}).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            users = data.get("users") or []
+            if not users or not users[0].get("localId"):
+                raise HTTPException(status_code=401, detail="Invalid Firebase ID token.")
+            return {
+                "uid": users[0]["localId"],
+                "email": users[0].get("email", ""),
+                "id_token": id_token,
+            }
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=401, detail="Could not verify Firebase ID token.")
 
 
 def decode_image(raw_bytes: bytes) -> np.ndarray:
@@ -101,7 +151,6 @@ def compare_faces(face_a: np.ndarray, face_b: np.ndarray) -> float:
 
 
 def make_irreversible_silhouette(img: np.ndarray) -> np.ndarray:
-    # Downsample to 16x16 to destroy all facial features, then upscale + heavy Gaussian blur
     tiny = cv2.resize(img, (16, 16), interpolation=cv2.INTER_AREA)
     upscaled = cv2.resize(tiny, (320, 320), interpolation=cv2.INTER_CUBIC)
     return cv2.GaussianBlur(upscaled, (51, 51), 0)
@@ -116,7 +165,9 @@ def health():
 async def verify_face(
     id_image: UploadFile = File(...),
     live_selfie: UploadFile = File(...),
+    user: dict = Depends(verify_firebase_token),
 ):
+    enforce_rate_limit(f"verify:{user['uid']}", max_requests=10, window_sec=60)
     id_bytes = await id_image.read()
     selfie_bytes = await live_selfie.read()
 
@@ -142,21 +193,20 @@ async def verify_face(
 
 @app.post("/api/upload-photo")
 async def upload_photo(
-    user_id: str = Form(...),
     photo: UploadFile = File(...),
+    user: dict = Depends(verify_firebase_token),
 ):
-    safe_uid = "".join(c for c in user_id if c.isalnum() or c in "-_")
+    enforce_rate_limit(f"upload:{user['uid']}", max_requests=12, window_sec=60)
+    safe_uid = "".join(c for c in user["uid"] if c.isalnum() or c in "-_")
     if not safe_uid:
-        raise HTTPException(status_code=400, detail="Invalid user_id.")
+        raise HTTPException(status_code=400, detail="Invalid authenticated user ID.")
 
     raw_bytes = await photo.read()
     img = decode_image(raw_bytes)
 
-    # Save original strictly in private server directory (never publicly served)
     private_path = PRIVATE_DIR / f"{safe_uid}.jpg"
     cv2.imwrite(str(private_path), img)
 
-    # Generate irreversibly blurred silhouette for public/discovery display
     silhouette = make_irreversible_silhouette(img)
     blurred_path = BLURRED_DIR / f"{safe_uid}.jpg"
     cv2.imwrite(str(blurred_path), silhouette)
@@ -169,7 +219,11 @@ async def upload_photo(
 
 
 @app.get("/api/blurred/{user_id}")
-def get_blurred_photo(user_id: str):
+def get_blurred_photo(
+    user_id: str,
+    user: dict = Depends(verify_firebase_token),
+):
+    enforce_rate_limit(f"blurred:{user['uid']}", max_requests=60, window_sec=60)
     safe_uid = "".join(c for c in user_id if c.isalnum() or c in "-_")
     blurred_path = BLURRED_DIR / f"{safe_uid}.jpg"
     if not blurred_path.exists():
@@ -179,19 +233,42 @@ def get_blurred_photo(user_id: str):
 
 class RevealRequest(BaseModel):
     target_id: str
-    requester_consented: bool
-    target_consented: bool
+
+
+def _check_mutual_consent_in_db(requester_uid: str, target_uid: str, id_token: str) -> bool:
+    pair_key = "_".join(sorted([requester_uid, target_uid]))
+    db_secret = os.environ.get("FIREBASE_DATABASE_SECRET")
+    auth_param = db_secret if db_secret else id_token
+    url = f"{FIREBASE_DB_URL}/reveals/{pair_key}.json?auth={auth_param}"
+    try:
+        with urllib.request.urlopen(url, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            if not isinstance(data, dict):
+                return False
+            return bool(data.get(requester_uid) is True and data.get(target_uid) is True)
+    except Exception:
+        return False
 
 
 @app.post("/api/reveal-photo")
-def reveal_photo(payload: RevealRequest):
-    if not (payload.requester_consented and payload.target_consented):
-        raise HTTPException(
-            status_code=403,
-            detail="Mutual consent required. Original photo remains locked on server.",
-        )
-    safe_uid = "".join(c for c in payload.target_id if c.isalnum() or c in "-_")
-    private_path = PRIVATE_DIR / f"{safe_uid}.jpg"
+def reveal_photo(
+    payload: RevealRequest,
+    user: dict = Depends(verify_firebase_token),
+):
+    enforce_rate_limit(f"reveal:{user['uid']}", max_requests=20, window_sec=60)
+    safe_target = "".join(c for c in payload.target_id if c.isalnum() or c in "-_")
+    if not safe_target:
+        raise HTTPException(status_code=400, detail="Invalid target_id.")
+
+    if user["uid"] != safe_target:
+        has_consent = _check_mutual_consent_in_db(user["uid"], safe_target, user["id_token"])
+        if not has_consent:
+            raise HTTPException(
+                status_code=403,
+                detail="Mutual consent required in database. Original photo remains locked on server.",
+            )
+
+    private_path = PRIVATE_DIR / f"{safe_target}.jpg"
     if not private_path.exists():
         raise HTTPException(status_code=404, detail="Original photo not found.")
     return FileResponse(private_path, media_type="image/jpeg")
@@ -217,7 +294,11 @@ class QuestionRequest(BaseModel):
 
 
 @app.post("/api/ai/question")
-def ai_question(payload: QuestionRequest):
+def ai_question(
+    payload: QuestionRequest,
+    user: dict = Depends(verify_firebase_token),
+):
+    enforce_rate_limit(f"ai-q:{user['uid']}", max_requests=15, window_sec=60)
     prompt = (
         f'Generate ONE unique, realistic everyday situational dating question for category "{payload.category}" '
         'with 4 neutral response options. Return ONLY valid JSON: {"question": "...", "options": ["...", "...", "...", "..."]}'
@@ -237,7 +318,11 @@ class IcebreakerRequest(BaseModel):
 
 
 @app.post("/api/ai/icebreaker")
-def ai_icebreaker(payload: IcebreakerRequest):
+def ai_icebreaker(
+    payload: IcebreakerRequest,
+    user: dict = Depends(verify_firebase_token),
+):
+    enforce_rate_limit(f"ai-ice:{user['uid']}", max_requests=15, window_sec=60)
     interests = ", ".join(payload.sharedInterests) if payload.sharedInterests else "life, values, music"
     prompt = (
         f"You are Spark, a warm, respectful conversation host in a blind dating chat between {payload.personAName} and {payload.personBName}. "

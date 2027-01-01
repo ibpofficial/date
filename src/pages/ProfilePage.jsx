@@ -1,36 +1,54 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeCheck, ShieldCheck, Lock, Sparkles, Edit3 } from 'lucide-react';
+import { ShieldCheck, Lock, Edit3, Eye, EyeOff } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
-import { getCompassLabel, INTEREST_TILES, TRUST_STAGES, ARGUMENT_NOTIFICATIONS } from '../components/vibe-onboarding/vibeData';
+import { formatProfileSections } from '../utils/profileFormatters';
+
+function SectionHeader({ title, hidden, onToggle, previewMode }) {
+  return (
+    <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
+      <h2 className="font-display text-xl font-semibold text-[#0F172A]">{title}</h2>
+      {!previewMode && (
+        <label className="inline-flex items-center gap-2 text-xs font-medium text-[#475569] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={Boolean(hidden)}
+            onChange={onToggle}
+            className="w-4 h-4 accent-[#0F172A]"
+          />
+          <span>Hide from public</span>
+        </label>
+      )}
+    </div>
+  );
+}
 
 export default function ProfilePage() {
   const { user, updateUser } = useApp();
   const [editingAbout, setEditingAbout] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
   const [bio, setBio] = useState(user.bio || '');
   const [city, setCity] = useState(user.city || '');
   const [pronouns, setPronouns] = useState(user.pronouns || '');
 
-  const initials = (user.name || 'U')
-    .split(' ')
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const hidden = user.hiddenSections || {
+    about: false,
+    vibe: false,
+    situations: false,
+    emotional: false,
+  };
 
-  const psych = user.psychologyProfile || {};
-  const compass = psych.lifeCompass || { x: 65, y: 35 };
-  const battery = psych.vibe?.socialBattery ?? psych.socialBattery ?? 55;
-  const interests = (psych.vibe?.interests || psych.interests || []).map(
-    (id) => INTEREST_TILES.find((t) => t.id === id)?.label || id
-  );
-  const greenFlags = psych.vibe?.greenFlags || psych.greenFlags || [];
-  const conflictTag =
-    ARGUMENT_NOTIFICATIONS.find((a) => a.id === (psych.scenarios?.argumentResponse || psych.argumentResponse))?.tag ||
-    'Calm Communicator';
-  const trustTitle =
-    TRUST_STAGES.find((t) => t.stage === (psych.emotionalProfile?.trustPace || psych.trustPace))?.title || 'Layered';
+  const sections = formatProfileSections(user);
+
+  const toggleSection = (key) => {
+    updateUser({
+      hiddenSections: {
+        ...hidden,
+        [key]: !hidden[key],
+      },
+    });
+  };
 
   const handleSaveAbout = (e) => {
     e.preventDefault();
@@ -44,198 +62,251 @@ export default function ProfilePage() {
 
   return (
     <AppShell>
-      <div className="max-w-3xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-5">
           <div>
-            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A]">Your Personality Profile</h1>
-            <p className="text-sm text-[#475569]">Edit your About &amp; details anytime. Personality question answers are locked.</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#0F172A]">
+              {previewMode ? 'Public Profile Preview' : 'Your Profile'}
+            </h1>
+            <p className="text-sm text-[#475569]">
+              {previewMode
+                ? 'This is how other members see your profile. Hidden sections are omitted.'
+                : 'Sections are visible by default. Toggle "Hide from public" on any section.'}
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            {user.isAdmin && (
+
+          <div className="flex flex-wrap items-center gap-2">
+            {user.isAdmin && import.meta.env.DEV && (
               <Link
                 to="/onboarding"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE] text-sm font-medium min-h-[44px]"
+                className="px-4 py-2.5 rounded-lg bg-[#DBEAFE] text-[#1D4ED8] text-sm font-medium min-h-[44px] inline-flex items-center"
               >
-                <span>Open Onboarding</span>
+                Open Onboarding
               </Link>
             )}
             <button
               type="button"
-              onClick={() => setEditingAbout((v) => !v)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-sm font-medium text-[#0F172A] min-h-[44px]"
+              onClick={() => setPreviewMode((v) => !v)}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium min-h-[44px] transition-colors ${
+                previewMode
+                  ? 'bg-[#0F172A] text-white'
+                  : 'border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#0F172A]'
+              }`}
             >
-              <Edit3 className="w-4 h-4" aria-hidden="true" />
-              <span>{editingAbout ? 'Cancel' : 'Edit About'}</span>
+              {previewMode ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+              <span>{previewMode ? 'Exit Preview' : 'Preview my profile'}</span>
             </button>
+            {!previewMode && (
+              <button
+                type="button"
+                onClick={() => setEditingAbout((v) => !v)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-sm font-medium text-[#0F172A] min-h-[44px]"
+              >
+                <Edit3 className="w-4 h-4" aria-hidden="true" />
+                <span>{editingAbout ? 'Cancel' : 'Edit About'}</span>
+              </button>
+            )}
           </div>
         </div>
 
-        <article className="card-elevated rounded-xl p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-6 border-b border-[#E2E8F0]">
-            <div className="w-20 h-20 rounded-full bg-[#0F172A] text-white font-display text-2xl font-semibold flex items-center justify-center flex-shrink-0">
-              {initials}
-            </div>
-            <div className="space-y-1.5 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0F172A]">
-                  {user.name || 'Your Name'}, {user.age || '25'}
-                </h2>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#166534] bg-[#DCFCE7] px-2.5 py-0.5 rounded-full">
-                  <BadgeCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                  {user.verificationLevel}
-                </span>
-              </div>
-              <p className="text-sm font-medium text-[#1D4ED8]">
-                {psych.archetype || 'Selective Night-Owl · Care-First Resolver'}
-              </p>
-              <p className="text-sm text-[#475569]">
-                {user.city || 'your city'} {user.pronouns ? `· ${user.pronouns}` : ''} · Showing {user.interestedIn}
-              </p>
-              {!editingAbout && (
-                <p className="text-sm text-[#0F172A] pt-1">
-                  &ldquo;{user.bio || 'Add a short introduction about yourself.'}&rdquo;
-                </p>
-              )}
-            </div>
-          </div>
-
-          {editingAbout && (
-            <form onSubmit={handleSaveAbout} className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-4">
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="p-city" className="block text-xs font-medium text-[#475569] mb-1">City</label>
-                  <input id="p-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-sm min-h-[40px]" />
-                </div>
-                <div>
-                  <label htmlFor="p-pronouns" className="block text-xs font-medium text-[#475569] mb-1">Pronouns</label>
-                  <input id="p-pronouns" type="text" value={pronouns} onChange={(e) => setPronouns(e.target.value)} placeholder="e.g. he/him" className="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-sm min-h-[40px]" />
-                </div>
-              </div>
-              <div>
-                <label htmlFor="p-bio" className="block text-xs font-medium text-[#475569] mb-1">About you</label>
-                <textarea id="p-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Write about what matters to you..." className="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-sm" />
-              </div>
-              <div className="flex justify-end">
-                <button type="submit" className="px-5 py-2 rounded-lg bg-[#0F172A] text-white text-xs font-semibold min-h-[40px]">
-                  Save About Details
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Appearance & Height */}
-          {user.looks && (user.looks.height || user.looks.build || user.looks.lookDescription) && (
-            <div className="grid sm:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Height</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{user.looks.height || 'Not set'}</p>
-              </div>
-              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Build &amp; Style</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">
-                  {[user.looks.build, user.looks.style].filter(Boolean).join(' · ') || 'Not set'}
-                </p>
-              </div>
-              <div className="p-3.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Look Note</p>
-                <p className="text-xs font-medium text-[#0F172A] mt-0.5">{user.looks.lookDescription || '—'}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Social Battery & Life Compass */}
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
-              <div className="flex justify-between text-xs font-semibold text-[#0F172A]">
-                <span>Social Battery</span>
-                <span>{battery}%</span>
-              </div>
-              <div className="h-2 w-full bg-[#E2E8F0] rounded-full overflow-hidden">
-                <div className="h-full bg-[#0F172A] rounded-full" style={{ width: `${battery}%` }} />
-              </div>
-              <p className="text-xs text-[#64748B]">
-                {battery <= 30 ? 'Recharging Solo' : battery <= 70 ? 'Selective Ambivert' : 'Always Down for Plans'}
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-3.5">
-              <div className="relative w-14 h-14 rounded-lg bg-white border border-[#E2E8F0] flex-shrink-0">
-                <div className="absolute inset-x-0 top-1/2 h-px bg-[#E2E8F0]" />
-                <div className="absolute inset-y-0 left-1/2 w-px bg-[#E2E8F0]" />
-                <div
-                  className="absolute w-3 h-3 -ml-1.5 -mt-1.5 rounded-full bg-[#0F172A]"
-                  style={{ left: `${compass.x}%`, top: `${compass.y}%` }}
-                />
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">Life Compass</p>
-                <p className="text-xs font-semibold text-[#0F172A] mt-0.5">
-                  {getCompassLabel(compass.x, compass.y)}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Locked Question Answers */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8] flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Relationship DNA</span>
-              </h3>
-              <span className="inline-flex items-center gap-1 text-[11px] text-[#64748B]">
-                <Lock className="w-3 h-3" aria-hidden="true" />
-                Question answers locked
-              </span>
-            </div>
+        {editingAbout && !previewMode && (
+          <form onSubmit={handleSaveAbout} className="card-elevated rounded-xl p-5 space-y-4">
             <div className="grid sm:grid-cols-2 gap-3">
-              <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Conflict Style</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{conflictTag}</p>
+              <div>
+                <label htmlFor="p-city" className="block text-xs font-medium text-[#475569] mb-1">Approximate City</label>
+                <input id="p-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
               </div>
-              <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+              <div>
+                <label htmlFor="p-pronouns" className="block text-xs font-medium text-[#475569] mb-1">Pronouns</label>
+                <input id="p-pronouns" type="text" value={pronouns} onChange={(e) => setPronouns(e.target.value)} placeholder="e.g. he/him" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="p-bio" className="block text-xs font-medium text-[#475569] mb-1">About you</label>
+              <textarea id="p-bio" rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Write about what matters to you..." className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm" />
+            </div>
+            <div className="flex justify-end">
+              <button type="submit" className="px-5 py-2 rounded-lg bg-[#0F172A] text-white text-xs font-semibold min-h-[40px]">
+                Save About Details
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Section 1: About */}
+        {(!previewMode || !hidden.about) && (
+          <section className={`card-elevated rounded-xl p-6 space-y-4 ${hidden.about && !previewMode ? 'opacity-60' : ''}`}>
+            <SectionHeader title="About" hidden={hidden.about} onToggle={() => toggleSection('about')} previewMode={previewMode} />
+            <div className="grid sm:grid-cols-4 gap-3">
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Nickname</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.nickname}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Age</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.age}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">City</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.city}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Pronouns</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.pronouns}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Height</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.height}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Build</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.build}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Style</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.style}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Look Description</p>
+                <p className="text-xs font-medium text-[#0F172A]">{sections.about.lookDescription || 'Not specified'}</p>
+              </div>
+            </div>
+            {sections.about.bio && (
+              <p className="text-sm text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-4">
+                &ldquo;{sections.about.bio}&rdquo;
+              </p>
+            )}
+          </section>
+        )}
+
+        {/* Section 2: Vibe */}
+        {(!previewMode || !hidden.vibe) && (
+          <section className={`card-elevated rounded-xl p-6 space-y-4 ${hidden.vibe && !previewMode ? 'opacity-60' : ''}`}>
+            <SectionHeader title="Vibe" hidden={hidden.vibe} onToggle={() => toggleSection('vibe')} previewMode={previewMode} />
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Friday Scene</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.vibe.fridayScene}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Social Battery</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.vibe.socialBattery}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Texting Rhythm</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.vibe.textingRhythm}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Humour</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.vibe.humor}</p>
+              </div>
+            </div>
+            {sections.vibe.thisOrThat.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {sections.vibe.thisOrThat.map((t) => (
+                  <span key={t} className="px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1D4ED8] text-xs font-medium">{t}</span>
+                ))}
+              </div>
+            )}
+            {sections.vibe.interests.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {sections.vibe.interests.map((i) => (
+                  <span key={i} className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] text-xs font-medium">{i}</span>
+                ))}
+              </div>
+            )}
+            {sections.vibe.greenFlags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {sections.vibe.greenFlags.map((g) => (
+                  <span key={g} className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-xs font-medium">{g}</span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Section 3: Situations */}
+        {(!previewMode || !hidden.situations) && (
+          <section className={`card-elevated rounded-xl p-6 space-y-4 ${hidden.situations && !previewMode ? 'opacity-60' : ''}`}>
+            <SectionHeader title="Situations" hidden={hidden.situations} onToggle={() => toggleSection('situations')} previewMode={previewMode} />
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Raincheck Move</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.raincheck}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">1-Hr After Argument</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.argumentResponse}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Awkward Silence</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.awkwardSilence}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">1:30 AM Topic</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.midnightTopic}</p>
+              </div>
+            </div>
+            {sections.situations.deepQuestions.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-[#E2E8F0]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">Deep Questions</p>
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  {sections.situations.deepQuestions.map((dq, idx) => (
+                    <div key={idx} className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                      <p className="text-[11px] text-[#64748B]">{dq.question}</p>
+                      <p className="text-xs font-semibold text-[#0F172A] mt-1">{dq.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Section 4: Emotional */}
+        {(!previewMode || !hidden.emotional) && (
+          <section className={`card-elevated rounded-xl p-6 space-y-4 ${hidden.emotional && !previewMode ? 'opacity-60' : ''}`}>
+            <SectionHeader title="Emotional" hidden={hidden.emotional} onToggle={() => toggleSection('emotional')} previewMode={previewMode} />
+            <div className="grid sm:grid-cols-3 gap-3">
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Emotional Reflex</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.emotional.emotionalReflex}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                 <p className="text-xs text-[#64748B]">Trust Pace</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{trustTitle}</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.emotional.trustPace}</p>
               </div>
-              <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Relationship Expectation</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{user.preferences.lookingFor}</p>
-              </div>
-              <div className="p-4 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B]">Reveal Threshold</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{user.preferences.blindModeStrictness}</p>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Life Compass</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.emotional.lifeCompass}</p>
               </div>
             </div>
-          </div>
+            {sections.emotional.affection.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {sections.emotional.affection.map((a) => (
+                  <span key={a} className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-xs font-medium">{a}</span>
+                ))}
+              </div>
+            )}
+            {sections.emotional.dealbreakers.length > 0 && (
+              <div className="grid sm:grid-cols-3 gap-2.5">
+                {sections.emotional.dealbreakers.map((d, idx) => (
+                  <div key={idx} className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <p className="text-[11px] text-[#64748B]">{d.prompt}</p>
+                    <p className="text-xs font-semibold text-[#0F172A] mt-1">{d.verdict}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
-          {(interests.length > 0 || greenFlags.length > 0) && (
-            <div className="space-y-3 pt-2 border-t border-[#E2E8F0]">
-              {interests.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {interests.map((item) => (
-                    <span key={item} className="px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] text-xs font-medium">
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {greenFlags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {greenFlags.map((flag) => (
-                    <span key={flag} className="px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-xs font-medium">
-                      {flag}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="flex items-center gap-2 text-xs text-[#475569] pt-2 border-t border-[#E2E8F0]">
-            <ShieldCheck className="w-4 h-4 text-[#166534]" aria-hidden="true" />
-            <span>Your verification selfie, government ID, and exact location are never shared with matches.</span>
-          </div>
-        </article>
+        <div className="flex items-center gap-2 text-xs text-[#475569] pt-2">
+          <Lock className="w-4 h-4 text-[#64748B]" aria-hidden="true" />
+          <span>Question answers are locked after onboarding.</span>
+          <ShieldCheck className="w-4 h-4 text-[#166534] ml-2" aria-hidden="true" />
+          <span>Email, real name, ID, selfie, emergency contact, and exact location are never public.</span>
+        </div>
       </div>
     </AppShell>
   );

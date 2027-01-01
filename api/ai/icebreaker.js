@@ -1,3 +1,6 @@
+import { verifyFirebaseToken } from '../_lib/auth.js';
+import { checkRateLimit } from '../_lib/rateLimit.js';
+
 function getFallbackIcebreaker({ personAName, personBName, topic }) {
   const map = {
     'Faith & Life Purpose': `${personAName}, aap batao spirituality ya life purpose ki kya ahmiyat hai tumhari zindagi mein? ${personBName}, you jump in too!`,
@@ -14,6 +17,15 @@ function getFallbackIcebreaker({ personAName, personBName, topic }) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const user = await verifyFirebaseToken(req);
+  if (!user) {
+    return res.status(401).json({ error: 'Unauthorized: valid Firebase ID token required' });
+  }
+
+  if (!checkRateLimit(`ai-ice:${user.uid}`, 15, 60_000)) {
+    return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
   }
 
   const {

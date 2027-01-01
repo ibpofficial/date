@@ -74,6 +74,7 @@ export default function VibeResultCard({ answers, chapter2Completed, onConfirm, 
     },
     lifeCompass: compass,
     dealbreakers: answers.dealbreakers,
+    deepQuestions: answers.deepQuestions || {},
   };
 
   const handleCopyJson = async () => {

@@ -1,3 +1,6 @@
+import { verifyFirebaseToken } from '../_lib/auth.js';
+import { checkRateLimit } from '../_lib/rateLimit.js';
+
 const FALLBACK_QUESTIONS = [
   {
     question: 'You and your partner both had an exhausting week and disagree on whether to go out or stay in. What happens?',
@@ -31,6 +34,15 @@ const FALLBACK_QUESTIONS = [
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const user = await verifyFirebaseToken(req);
+  if (!user) {
+    return res.status(401).json({ error: 'Unauthorized: valid Firebase ID token required' });
+  }
+
+  if (!checkRateLimit(`ai-q:${user.uid}`, 15, 60_000)) {
+    return res.status(429).json({ error: 'Too many requests. Please wait a moment.' });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;

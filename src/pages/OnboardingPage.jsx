@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ShieldCheck, Upload, Camera, CheckCircle2, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { auth } from '../firebase';
 import {
   FridaySceneScreen,
   SocialBatteryScreen,
@@ -39,11 +40,11 @@ const PALETTE_BLOBS = {
 };
 
 export default function OnboardingPage() {
-  const { user, updateUser } = useApp();
+  const { user, updateUser, saveOnboardingStep, finishOnboarding } = useApp();
   const navigate = useNavigate();
 
   // 0 = Basics/Face, 1..8 = Chapter 1, 85 = Interstitial, 9..16 = Chapter 2, 99 = Result
-  const [screen, setScreen] = useState(0);
+  const [screen, setScreen] = useState(user.onboardingStep || 0);
   const [direction, setDirection] = useState(1);
   const [palette, setPalette] = useState('warm');
   const [chapter2Done, setChapter2Done] = useState(false);
@@ -65,31 +66,40 @@ export default function OnboardingPage() {
   const [verifyingFace, setVerifyingFace] = useState(false);
   const [faceStatus, setFaceStatus] = useState(null);
 
-  const [vibe, setVibe] = useState({
-    fridayScene: '',
-    socialBattery: 55,
-    emotionalReflex: '',
-    textingRhythm: '',
-    humor: '',
-    thisOrThat: {},
-    interests: [],
-    greenFlags: [],
+  const [vibe, setVibe] = useState(() => ({
+    fridayScene: user.psychologyProfile?.vibe?.fridayScene || '',
+    socialBattery: user.psychologyProfile?.vibe?.socialBattery ?? 55,
+    emotionalReflex: user.psychologyProfile?.emotionalProfile?.emotionalReflex || '',
+    textingRhythm: user.psychologyProfile?.vibe?.textingRhythm || '',
+    humor: user.psychologyProfile?.vibe?.humor || '',
+    thisOrThat: user.psychologyProfile?.vibe?.thisOrThat || {},
+    interests: user.psychologyProfile?.vibe?.interests || [],
+    greenFlags: user.psychologyProfile?.vibe?.greenFlags || [],
     // Chapter 2
-    raincheck: '',
-    argumentResponse: '',
-    awkwardSilence: '',
-    trustPace: 2,
-    affection: [],
-    lifeCompass: { x: 65, y: 35 },
-    dealbreakers: {},
-    midnightTopic: '',
-    deepQuestions: {},
-  });
+    raincheck: user.psychologyProfile?.scenarios?.raincheck || '',
+    argumentResponse: user.psychologyProfile?.scenarios?.argumentResponse || '',
+    awkwardSilence: user.psychologyProfile?.scenarios?.awkwardSilence || '',
+    trustPace: user.psychologyProfile?.emotionalProfile?.trustPace ?? 2,
+    affection: user.psychologyProfile?.emotionalProfile?.affection || [],
+    lifeCompass: user.psychologyProfile?.lifeCompass || { x: 65, y: 35 },
+    dealbreakers: user.psychologyProfile?.dealbreakers || {},
+    midnightTopic: user.psychologyProfile?.scenarios?.midnightTopic || '',
+    deepQuestions: user.psychologyProfile?.deepQuestions || {},
+  }));
 
   const goTo = (next) => {
     setError('');
     setDirection(next > screen ? 1 : -1);
     setScreen(next);
+    saveOnboardingStep(next, {
+      name: name.trim() || user.name,
+      age: Number(age) || user.age,
+      gender,
+      interestedIn,
+      city: city.trim() || user.city,
+      looks: { height, build, style, lookDescription: lookDescription.trim() },
+      psychologyProfile: vibe,
+    });
   };
 
   const autoAdvance = (next) => {
@@ -108,8 +118,13 @@ export default function OnboardingPage() {
       const formData = new FormData();
       formData.append('id_image', idFile);
       formData.append('live_selfie', selfieFile);
+      const headers = {};
+      if (auth?.currentUser) {
+        headers.Authorization = `Bearer ${await auth.currentUser.getIdToken()}`;
+      }
       const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}/api/verify-face`, {
         method: 'POST',
+        headers,
         body: formData,
       });
       const data = await res.json();
@@ -138,6 +153,7 @@ export default function OnboardingPage() {
   };
 
   const handleAdminSkip = () => {
+    if (!import.meta.env.DEV) return;
     setError('');
     if (screen === 8) goTo(85);
     else if (screen === 85) goTo(9);
@@ -152,8 +168,8 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleConfirmVibe = (payload) => {
-    updateUser({
+  const handleConfirmVibe = async (payload) => {
+    await finishOnboarding({
       name: name.trim() || user.name,
       age: Number(age) || user.age,
       gender,
@@ -168,7 +184,6 @@ export default function OnboardingPage() {
       profilePhotosCount: (idFile ? 1 : 0) + extraPhotos.length,
       verificationLevel: faceStatus?.verified ? 'Level 2 — Photo matched' : 'Level 1 — Registered',
       psychologyProfile: payload,
-      onboardingComplete: true,
     });
     navigate('/dashboard');
   };
@@ -266,15 +281,17 @@ export default function OnboardingPage() {
                   Home
                 </Link>
               )}
-              <button
-                type="button"
-                onClick={handleAdminSkip}
-                className={`text-xs font-semibold hover:underline ${
-                  isMidnight ? 'text-indigo-300' : 'text-blue-700'
-                }`}
-              >
-                Admin Skip
-              </button>
+              {import.meta.env.DEV && (
+                <button
+                  type="button"
+                  onClick={handleAdminSkip}
+                  className={`text-xs font-semibold hover:underline ${
+                    isMidnight ? 'text-indigo-300' : 'text-blue-700'
+                  }`}
+                >
+                  Admin Skip
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -298,12 +315,15 @@ export default function OnboardingPage() {
                       Identity &amp; Face Check
                     </span>
                     <h1 className="font-display text-2xl font-semibold text-slate-900">Quick basics first</h1>
+                    <p className="text-[11px] text-slate-600 leading-snug">
+                      Your nickname and personality answers will be visible on your public profile (you can hide any section later). Email, real name, original photos, ID/selfie, and emergency contact are never public.
+                    </p>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label htmlFor="v-name" className="block text-xs font-medium text-slate-600 mb-1">Name *</label>
-                      <input id="v-name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your Name" className="w-full px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200 text-sm min-h-[44px]" />
+                      <label htmlFor="v-name" className="block text-xs font-medium text-slate-600 mb-1">Nickname (public) *</label>
+                      <input id="v-name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. MidnightReader" className="w-full px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200 text-sm min-h-[44px]" />
                     </div>
                     <div>
                       <label htmlFor="v-age" className="block text-xs font-medium text-slate-600 mb-1">Age (18+) *</label>

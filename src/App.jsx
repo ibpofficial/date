@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
-import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
 import OnboardingPage from './pages/OnboardingPage';
 import DashboardPage from './pages/DashboardPage';
@@ -15,20 +15,28 @@ import ProfilePage from './pages/ProfilePage';
 import MatchDetailPage from './pages/MatchDetailPage';
 import SafetyCentrePage from './pages/SafetyCentrePage';
 
+function LoadingScreen() {
+  return (
+    <div className="h-[100dvh] w-full bg-[#F8FAFC] flex items-center justify-center">
+      <Loader2 className="w-7 h-7 animate-spin text-[#0F172A]" aria-label="Loading" />
+    </div>
+  );
+}
+
 function RequireAuth({ children }) {
   const { isAuthenticated, authLoading } = useApp();
-  if (authLoading) return null;
+  if (authLoading) return <LoadingScreen />;
   if (!isAuthenticated) {
-    return <Navigate to="/auth" replace />;
+    return <Navigate to="/" replace />;
   }
   return children;
 }
 
 function RequireAuthAndProfile({ children }) {
   const { user, isAuthenticated, authLoading } = useApp();
-  if (authLoading) return null;
+  if (authLoading) return <LoadingScreen />;
   if (!isAuthenticated) {
-    return <Navigate to="/auth" replace />;
+    return <Navigate to="/" replace />;
   }
   if (!user.onboardingComplete) {
     return <Navigate to="/onboarding" replace />;
@@ -47,8 +55,8 @@ export default function App() {
     <AppProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/auth" element={<AuthPage />} />
+          <Route path="/" element={<AuthPage />} />
+          <Route path="/auth" element={<Navigate to="/" replace />} />
           <Route path="/onboarding" element={<RequireAuth><OnboardingPage /></RequireAuth>} />
           <Route path="/dashboard" element={<RequireAuthAndProfile><DashboardPage /></RequireAuthAndProfile>} />
           <Route path="/dms" element={<RequireAuthAndProfile><DmsPage /></RequireAuthAndProfile>} />
@@ -59,7 +67,7 @@ export default function App() {
           <Route path="/reveal/:id" element={<RequireAuthAndProfile><RequireChat><MutualRevealPage /></RequireChat></RequireAuthAndProfile>} />
           <Route path="/settings" element={<RequireAuthAndProfile><SettingsPage /></RequireAuthAndProfile>} />
           <Route path="/profile" element={<RequireAuthAndProfile><ProfilePage /></RequireAuthAndProfile>} />
-          <Route path="/profile/:id" element={<RequireAuthAndProfile><RequireChat><MatchDetailPage /></RequireChat></RequireAuthAndProfile>} />
+          <Route path="/profile/:id" element={<RequireAuthAndProfile><MatchDetailPage /></RequireAuthAndProfile>} />
           <Route path="/safety" element={<SafetyCentrePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

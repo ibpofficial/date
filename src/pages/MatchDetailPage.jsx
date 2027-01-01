@@ -1,12 +1,14 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, Lock, Unlock, ShieldCheck, Heart, MessageSquare, Clock, Sparkles } from 'lucide-react';
+import { ArrowLeft, Lock, ShieldCheck, Heart, MessageSquare, Clock } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { getCompassLabel } from '../components/vibe-onboarding/vibeData';
+import { formatProfileSections } from '../utils/profileFormatters';
 
 export default function MatchDetailPage() {
   const { id } = useParams();
-  const { chats, toggleLike } = useApp();
-  const profile = chats.find((c) => c.id === id) || chats[0];
+  const { discoverableProfiles, chats, toggleLike } = useApp();
+  const profile =
+    discoverableProfiles.find((p) => p.uid === id) ||
+    chats.find((c) => c.id === id);
 
   if (!profile) {
     return (
@@ -19,11 +21,11 @@ export default function MatchDetailPage() {
     );
   }
 
-  const vd = profile.vibeDetails;
+  const hidden = profile.hiddenSections || {};
+  const sections = formatProfileSections(profile);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
-      {/* Full-Width Sticky Header */}
       <header className="sticky top-0 z-30 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-sm">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3">
           <Link
@@ -34,74 +36,38 @@ export default function MatchDetailPage() {
             <span>Back to Discover</span>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] text-xs font-medium">
-              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-              Last online {profile.lastActive}
-            </span>
-            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-xs font-semibold">
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              {profile.compatibilityScore}% Vibe Match
-            </span>
-          </div>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F1F5F9] text-[#475569] text-xs font-medium">
+            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+            Last online {profile.lastActive || 'recently'}
+          </span>
         </div>
       </header>
 
-      {/* Full-Width Blurred Silhouette Hero Banner */}
-      <div className="relative w-full h-64 sm:h-80 bg-[#E2E8F0] border-b border-[#E2E8F0] overflow-hidden">
-        {profile.isRevealed ? (
-          <div className="w-full h-full flex items-center justify-center text-6xl font-display font-semibold text-white bg-[#0F172A]">
-            {profile.avatarInitials}
-          </div>
-        ) : (
-          <img
-            src={profile.blurredImageUrl}
-            alt={`Server-blurred silhouette for ${profile.codename}`}
-            width="1200"
-            height="320"
-            className="w-full h-full object-cover select-none pointer-events-none"
-          />
-        )}
+      <div className="relative w-full h-56 sm:h-72 bg-[#E2E8F0] border-b border-[#E2E8F0] flex items-center justify-center">
+        <div className="w-20 h-20 rounded-full bg-white border border-[#E2E8F0] flex items-center justify-center text-[#475569]">
+          <Lock className="w-8 h-8" aria-hidden="true" />
+        </div>
         <div className="absolute top-4 right-4 sm:right-8 px-3 py-1.5 rounded-full bg-white/95 border border-[#E2E8F0] text-xs font-medium text-[#0F172A] flex items-center gap-1.5 shadow-sm">
-          {profile.isRevealed ? (
-            <>
-              <Unlock className="w-3.5 h-3.5 text-[#166534]" aria-hidden="true" />
-              <span>Photos Revealed</span>
-            </>
-          ) : (
-            <>
-              <Lock className="w-3.5 h-3.5 text-[#475569]" aria-hidden="true" />
-              <span>Server-Blurred Until Mutual Consent</span>
-            </>
-          )}
+          <Lock className="w-3.5 h-3.5 text-[#475569]" aria-hidden="true" />
+          <span>Photos Hidden Until Mutual Reveal</span>
         </div>
       </div>
 
-      {/* Full-Screen Content (No outer card box) */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-10">
-        {/* Identity & Actions */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 border-b border-[#E2E8F0] pb-6">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#0F172A]">
-                {profile.isRevealed
-                  ? `${profile.realName}, ${profile.age}`
-                  : `${profile.codename}, ${profile.age}`}
-              </h1>
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#166534] bg-[#DCFCE7] px-2.5 py-1 rounded-full">
-                <BadgeCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                {profile.verificationLabel}
-              </span>
-            </div>
-            <p className="text-sm text-[#475569]">
-              {profile.city} · {profile.isRevealed ? profile.occupation : 'Occupation hidden until mutual reveal'}
+          <div>
+            <h1 className="font-display text-3xl sm:text-5xl font-semibold text-[#0F172A]">
+              {sections.about.nickname}, {sections.about.age}
+            </h1>
+            <p className="text-sm text-[#475569] mt-1">
+              {sections.about.city} · {sections.about.pronouns}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => toggleLike(profile.id)}
+              onClick={() => toggleLike(profile.uid || profile.id)}
               className={`px-5 py-2.5 rounded-lg border text-sm font-medium min-h-[44px] inline-flex items-center gap-2 transition-colors ${
                 profile.liked
                   ? 'bg-rose-50 border-rose-300 text-rose-700'
@@ -112,7 +78,7 @@ export default function MatchDetailPage() {
               <span>{profile.liked ? 'Liked' : 'Like'}</span>
             </button>
             <Link
-              to={`/chat/${profile.id}`}
+              to={`/chat/${profile.uid || profile.id}`}
               className="px-6 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px] inline-flex items-center gap-2"
             >
               <MessageSquare className="w-4 h-4" aria-hidden="true" />
@@ -121,163 +87,148 @@ export default function MatchDetailPage() {
           </div>
         </div>
 
-        {/* Intro & Traits */}
-        <section className="space-y-4">
-          <p className="text-lg text-[#0F172A] bg-white border border-[#E2E8F0] rounded-xl p-6 leading-relaxed">
-            &ldquo;{profile.intro}&rdquo;
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {profile.traits.map((t) => (
-              <span key={t} className="text-xs font-medium px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] text-[#475569]">
-                {t}
-              </span>
-            ))}
-            {profile.sharedInterests.map((interest) => (
-              <span key={interest} className="text-xs font-medium px-3 py-1.5 rounded-full bg-[#DBEAFE] text-[#1D4ED8]">
-                {interest}
-              </span>
-            ))}
-          </div>
-        </section>
-
-        {/* Appearance & Height Description */}
-        {profile.looks && (
+        {/* About */}
+        {!hidden.about && (
           <section className="space-y-3">
-            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">Appearance &amp; Vibe</h2>
+            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">About</h2>
+            {sections.about.bio && (
+              <p className="text-base text-[#0F172A] bg-white border border-[#E2E8F0] rounded-xl p-5 leading-relaxed">
+                &ldquo;{sections.about.bio}&rdquo;
+              </p>
+            )}
             <div className="grid sm:grid-cols-4 gap-3">
               <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
                 <p className="text-xs text-[#64748B]">Height</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{profile.looks.height}</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.height}</p>
               </div>
               <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
                 <p className="text-xs text-[#64748B]">Build</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{profile.looks.build}</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.build}</p>
               </div>
               <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                <p className="text-xs text-[#64748B]">Dressing Style</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{profile.looks.style}</p>
+                <p className="text-xs text-[#64748B]">Style</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.style}</p>
               </div>
-              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4 sm:col-span-1">
-                <p className="text-xs text-[#64748B]">Look Note</p>
-                <p className="text-xs font-medium text-[#0F172A] mt-0.5 leading-snug">{profile.looks.lookDescription}</p>
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                <p className="text-xs text-[#64748B]">Look Description</p>
+                <p className="text-xs font-medium text-[#0F172A]">{sections.about.lookDescription || 'Not specified'}</p>
               </div>
             </div>
           </section>
         )}
 
-        {/* Full Onboarding Personality & Scenario Answers */}
-        {vd && (
+        {/* Vibe */}
+        {!hidden.vibe && (
           <section className="space-y-3">
-            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">Personality &amp; Scenario Answers</h2>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">Vibe</h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                <p className="text-xs text-[#64748B]">Friday 9:30 PM</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{vd.fridayScene}</p>
+                <p className="text-xs text-[#64748B]">Friday Scene</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.vibe.fridayScene}</p>
               </div>
               <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
                 <p className="text-xs text-[#64748B]">Social Battery</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{vd.socialBattery}%</p>
-              </div>
-              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                <p className="text-xs text-[#64748B]">Emotional Reflex</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{vd.emotionalReflex}</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.vibe.socialBattery}</p>
               </div>
               <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
                 <p className="text-xs text-[#64748B]">Texting Rhythm</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{vd.textingRhythm}</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.vibe.textingRhythm}</p>
               </div>
               <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                <p className="text-xs text-[#64748B]">Humor Style</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{vd.humor}</p>
-              </div>
-              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                <p className="text-xs text-[#64748B]">Raincheck Move</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{vd.raincheck}</p>
-              </div>
-              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                <p className="text-xs text-[#64748B]">1-Hr After Argument</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{vd.argumentResponse}</p>
-              </div>
-              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                <p className="text-xs text-[#64748B]">Trust Pace</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{vd.trustPace}</p>
-              </div>
-              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                <p className="text-xs text-[#64748B]">1:30 AM Topic</p>
-                <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{vd.midnightTopic}</p>
+                <p className="text-xs text-[#64748B]">Humour</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.vibe.humor}</p>
               </div>
             </div>
-
-            {vd.lifeCompass && (
-              <div className="p-4 rounded-xl bg-white border border-[#E2E8F0] text-sm text-[#0F172A]">
-                <span className="font-semibold">Life Compass:</span> {getCompassLabel(vd.lifeCompass.x, vd.lifeCompass.y)}
-              </div>
-            )}
-
-            {vd.affection?.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <span className="text-xs font-medium text-[#64748B]">Affection that hits:</span>
-                {vd.affection.map((a) => (
-                  <span key={a} className="px-3 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-xs font-medium">
-                    {a}
-                  </span>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Vibe Match Breakdown */}
-        {profile.compatibilityBreakdown && (
-          <section className="space-y-3">
-            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">
-              Vibe Match Breakdown ({profile.compatibilityScore}%)
-            </h2>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {[
-                { label: 'Relationship goals', val: profile.compatibilityBreakdown.relationshipGoals },
-                { label: 'Communication style', val: profile.compatibilityBreakdown.communicationStyle },
-                { label: 'Core values', val: profile.compatibilityBreakdown.coreValues },
-                { label: 'Conflict handling', val: profile.compatibilityBreakdown.conflictHandling },
-              ].map((row) => (
-                <div key={row.label} className="bg-white border border-[#E2E8F0] rounded-xl p-4 space-y-2">
-                  <div className="flex justify-between text-xs font-semibold text-[#0F172A]">
-                    <span>{row.label}</span>
-                    <span>{row.val}%</span>
-                  </div>
-                  <div className="h-2 w-full bg-[#E2E8F0] rounded-full overflow-hidden">
-                    <div className="h-full bg-[#0F172A] rounded-full" style={{ width: `${row.val}%` }} />
-                  </div>
-                </div>
+            <div className="flex flex-wrap gap-2">
+              {sections.vibe.thisOrThat.map((t) => (
+                <span key={t} className="px-3 py-1 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-xs font-medium">{t}</span>
+              ))}
+              {sections.vibe.interests.map((i) => (
+                <span key={i} className="px-3 py-1 rounded-full bg-white border border-[#E2E8F0] text-[#475569] text-xs font-medium">{i}</span>
+              ))}
+              {sections.vibe.greenFlags.map((g) => (
+                <span key={g} className="px-3 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-xs font-medium">{g}</span>
               ))}
             </div>
           </section>
         )}
 
-        {/* Why You Might Connect + Prompt Highlight */}
-        <section className="grid sm:grid-cols-2 gap-6 pt-4 border-t border-[#E2E8F0]">
-          {profile.whyConnect && (
-            <div className="space-y-2">
-              <h2 className="font-display text-xl font-semibold text-[#0F172A]">Why you might connect</h2>
-              <ul className="text-sm text-[#475569] space-y-1.5 list-disc list-inside">
-                {profile.whyConnect.map((reason) => (
-                  <li key={reason}>{reason}</li>
-                ))}
-              </ul>
+        {/* Situations */}
+        {!hidden.situations && (
+          <section className="space-y-3">
+            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">Situations</h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                <p className="text-xs text-[#64748B]">Raincheck Move</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.raincheck}</p>
+              </div>
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                <p className="text-xs text-[#64748B]">1-Hr After Argument</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.argumentResponse}</p>
+              </div>
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                <p className="text-xs text-[#64748B]">Awkward Silence</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.awkwardSilence}</p>
+              </div>
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                <p className="text-xs text-[#64748B]">1:30 AM Topic</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.situations.midnightTopic}</p>
+              </div>
             </div>
-          )}
+            {sections.situations.deepQuestions.length > 0 && (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {sections.situations.deepQuestions.map((dq, idx) => (
+                  <div key={idx} className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                    <p className="text-xs text-[#64748B]">{dq.question}</p>
+                    <p className="text-sm font-semibold text-[#0F172A] mt-1">{dq.answer}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
-          <div className="space-y-2">
-            <h2 className="font-display text-xl font-semibold text-[#0F172A]">Prompt highlight</h2>
-            <p className="text-sm text-[#475569] bg-white border border-[#E2E8F0] rounded-xl p-4">
-              {profile.promptAnswer}
-            </p>
-          </div>
-        </section>
+        {/* Emotional */}
+        {!hidden.emotional && (
+          <section className="space-y-3">
+            <h2 className="font-display text-2xl font-semibold text-[#0F172A]">Emotional</h2>
+            <div className="grid sm:grid-cols-3 gap-3">
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                <p className="text-xs text-[#64748B]">Emotional Reflex</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.emotional.emotionalReflex}</p>
+              </div>
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                <p className="text-xs text-[#64748B]">Trust Pace</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.emotional.trustPace}</p>
+              </div>
+              <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                <p className="text-xs text-[#64748B]">Life Compass</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.emotional.lifeCompass}</p>
+              </div>
+            </div>
+            {sections.emotional.affection.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {sections.emotional.affection.map((a) => (
+                  <span key={a} className="px-3 py-1 rounded-full bg-[#DCFCE7] text-[#166534] text-xs font-medium">{a}</span>
+                ))}
+              </div>
+            )}
+            {sections.emotional.dealbreakers.length > 0 && (
+              <div className="grid sm:grid-cols-3 gap-3">
+                {sections.emotional.dealbreakers.map((d, idx) => (
+                  <div key={idx} className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                    <p className="text-xs text-[#64748B]">{d.prompt}</p>
+                    <p className="text-sm font-semibold text-[#0F172A] mt-1">{d.verdict}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="flex items-center gap-2 text-xs text-[#64748B] pt-4 border-t border-[#E2E8F0]">
           <ShieldCheck className="w-4 h-4 text-[#166534]" aria-hidden="true" />
-          <span>Exact location, workplace, and original photos remain hidden until mutual consent.</span>
+          <span>Email, real name, original photos, ID/selfie, and exact location are never public.</span>
         </div>
       </main>
     </div>
