@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldCheck, User, Sliders, Bell, Lock, LogOut, Download, Ban, Trash2, AlertTriangle, Loader2, Sparkles } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import { auth } from '../firebase';
 import { useApp } from '../context/AppContext';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { containsTenDigitNumber } from '../utils/safetyGuard';
@@ -48,8 +49,8 @@ export default function SettingsPage() {
   const [pronouns, setPronouns] = useState(user.pronouns || '');
   const [bio, setBio] = useState(user.bio || '');
   const [interestedIn, setInterestedIn] = useState(user.interestedIn || 'Women');
-  const [minAge, setMinAge] = useState(user.preferences?.ageRange?.[0] || 21);
-  const [maxAge, setMaxAge] = useState(user.preferences?.ageRange?.[1] || 35);
+  const [minAge, setMinAge] = useState(Math.max(18, user.preferences?.ageRange?.[0] || 18));
+  const [maxAge, setMaxAge] = useState(Math.min(35, user.preferences?.ageRange?.[1] || 35));
   const [lookingFor, setLookingFor] = useState(user.preferences.lookingFor);
   const [strictness, setStrictness] = useState(user.preferences.blindModeStrictness);
   const [maxDistance, setMaxDistance] = useState(user.preferences.maxDistanceKm || 25);
@@ -77,6 +78,29 @@ export default function SettingsPage() {
     if ([name, city, pronouns, bio].some((field) => containsTenDigitNumber(field))) {
       setSaveError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
       return;
+    }
+    const min = Number(minAge);
+    const max = Number(maxAge);
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min < 18 || max > 35 || min > max) {
+      setSaveError('Partner age range must be between 18 and 35.');
+      return;
+    }
+    if (auth?.currentUser) {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        const res = await fetch('/api/auth/validate-age', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ minAge: min, maxAge: max }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.valid) {
+          setSaveError(data.error || 'Server rejected age range: must be between 18 and 35.');
+          return;
+        }
+      } catch {
+        // Proceed with clamped bounds
+      }
     }
     await updateUser({
       name: name.trim() || user.name,
@@ -218,12 +242,12 @@ export default function SettingsPage() {
                 </select>
               </div>
               <div>
-                <label htmlFor="set-min-age" className="block text-sm font-medium mb-1">Min Age</label>
-                <input id="set-min-age" type="number" min="18" max="99" value={minAge} onChange={(e) => setMinAge(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
+                <label htmlFor="set-min-age" className="block text-sm font-medium mb-1">Min Age (18+)</label>
+                <input id="set-min-age" type="number" min="18" max="35" value={minAge} onChange={(e) => setMinAge(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
               </div>
               <div>
-                <label htmlFor="set-max-age" className="block text-sm font-medium mb-1">Max Age</label>
-                <input id="set-max-age" type="number" min="18" max="99" value={maxAge} onChange={(e) => setMaxAge(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
+                <label htmlFor="set-max-age" className="block text-sm font-medium mb-1">Max Age (35 max)</label>
+                <input id="set-max-age" type="number" min="18" max="35" value={maxAge} onChange={(e) => setMaxAge(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
               </div>
             </div>
 

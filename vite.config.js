@@ -50,6 +50,7 @@ function localApiPlugin() {
           '/api/ai/icebreaker': './api/ai/icebreaker.js',
           '/api/auth/send-delete-code': './api/auth/send-delete-code.js',
           '/api/auth/verify-delete-code': './api/auth/verify-delete-code.js',
+          '/api/auth/validate-age': './api/auth/validate-age.js',
         };
         const modPath = routeMap[urlPath];
         if (!modPath) return next();

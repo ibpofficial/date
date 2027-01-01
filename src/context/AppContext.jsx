@@ -623,6 +623,8 @@ export function AppProvider({ children }) {
   const discoverableProfiles = useMemo(() => {
     return publicProfiles.filter((p) => {
       if (p.uid === user.id || blockedIds.includes(p.uid) || p.hideFromExplore) return false;
+      const ageNum = Number(p.age);
+      if (Number.isFinite(ageNum) && (ageNum < 18 || ageNum > 35)) return false;
       return true;
     });
   }, [publicProfiles, user.id, blockedIds]);

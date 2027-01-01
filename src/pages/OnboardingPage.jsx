@@ -145,14 +145,36 @@ export default function OnboardingPage() {
     }
   };
 
-  const handleScreen0Next = () => {
-    if (!name.trim() || !age.trim() || Number(age) < 18 || !city.trim()) {
-      setError('Please enter your name, age (18+), and city.');
+  const handleScreen0Next = async () => {
+    const numAge = Number(age);
+    if (!name.trim() || !age.trim() || !city.trim()) {
+      setError('Please enter your name, age (18–35), and city.');
+      return;
+    }
+    if (!Number.isFinite(numAge) || numAge < 18 || numAge > 35) {
+      setError('Only users aged 18 to 35 are allowed.');
       return;
     }
     if ([name, city, lookDescription].some((f) => containsTenDigitNumber(f))) {
       setError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
       return;
+    }
+    if (auth?.currentUser) {
+      try {
+        const token = await auth.currentUser.getIdToken();
+        const res = await fetch('/api/auth/validate-age', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ age: numAge }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.valid) {
+          setError(data.error || 'Server rejected age: only 18 to 35 years old is allowed.');
+          return;
+        }
+      } catch {
+        // RTDB .validate rule also enforces 18-35 server-side
+      }
     }
     if (!faceStatus?.verified && !faceStatus?.unavailable) {
       setError('Please verify your face match before continuing.');
@@ -338,8 +360,8 @@ export default function OnboardingPage() {
                       <input id="v-name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. MidnightReader" className="w-full px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200 text-sm min-h-[44px]" />
                     </div>
                     <div>
-                      <label htmlFor="v-age" className="block text-xs font-medium text-slate-600 mb-1">Age (18+) *</label>
-                      <input id="v-age" type="number" min="18" max="99" value={age} onChange={(e) => setAge(e.target.value)} placeholder="25" className="w-full px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200 text-sm min-h-[44px]" />
+                      <label htmlFor="v-age" className="block text-xs font-medium text-slate-600 mb-1">Age (18–35) *</label>
+                      <input id="v-age" type="number" min="18" max="35" value={age} onChange={(e) => setAge(e.target.value)} placeholder="25" className="w-full px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200 text-sm min-h-[44px]" />
                     </div>
                   </div>
 

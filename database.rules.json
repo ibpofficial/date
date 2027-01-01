@@ -4,13 +4,15 @@
       ".read": "auth != null && auth.token.email === '25tec2cs089@vgu.ac.in'",
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
-        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')"
+        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
+        ".validate": "!newData.hasChild('age') || newData.child('age').val() === '' || (newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35)"
       }
     },
     "publicProfiles": {
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')"
+        ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
+        ".validate": "newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35"
       }
     },
     "blurredPhotos": {

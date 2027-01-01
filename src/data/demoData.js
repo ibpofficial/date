@@ -27,7 +27,7 @@ export const INITIAL_USER = {
   },
   psychologyProfile: {},
   preferences: {
-    ageRange: [18, 99],
+    ageRange: [18, 35],
     maxDistanceKm: 25,
     lookingFor: 'Long-term relationship',
     blindModeStrictness: 'Reveal after 15 messages',
