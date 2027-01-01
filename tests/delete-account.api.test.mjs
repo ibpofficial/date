@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { performAccountDeletion } from '../api/auth/delete-account.js';
+import { performAccountDeletion } from '../api/_handlers/auth/delete-account.js';
 
 function createFakeDb(initialState) {
   const state = JSON.parse(JSON.stringify(initialState));

@@ -1,7 +1,7 @@
-import { handleCors } from '../_lib/cors.js';
-import { verifyFirebaseToken } from '../_lib/auth.js';
-import { getAdminDb, isFirebaseAdminConfigured } from '../_lib/firebaseAdmin.js';
-import { hashEmail } from '../admin/action.js';
+import { handleCors } from '../../_lib/cors.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { getAdminDb, isFirebaseAdminConfigured } from '../../_lib/firebaseAdmin.js';
+import { hashEmail } from '../../admin/action.js';
 
 export default async function handler(req, res) {
   if (handleCors(req, res)) return;

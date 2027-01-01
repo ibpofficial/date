@@ -1,6 +1,6 @@
-import { handleCors } from '../_lib/cors.js';
-import { verifyFirebaseToken } from '../_lib/auth.js';
-import { isSupabaseConfigured, deleteFromSupabase } from '../_lib/supabase.js';
+import { handleCors } from '../../_lib/cors.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { isSupabaseConfigured, deleteFromSupabase } from '../../_lib/supabase.js';
 
 export default async function handler(req, res) {
   if (handleCors(req, res)) return;

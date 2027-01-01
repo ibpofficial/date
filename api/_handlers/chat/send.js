@@ -1,9 +1,9 @@
-import { handleCors } from '../_lib/cors.js';
-import { verifyFirebaseToken } from '../_lib/auth.js';
-import { checkRateLimit } from '../_lib/rateLimit.js';
-import { getAdminDb, isFirebaseAdminConfigured } from '../_lib/firebaseAdmin.js';
-import { runServerGate } from '../_lib/moderation.js';
-import { sendPushToUser } from '../_lib/push.js';
+import { handleCors } from '../../_lib/cors.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { checkRateLimit } from '../../_lib/rateLimit.js';
+import { getAdminDb, isFirebaseAdminConfigured } from '../../_lib/firebaseAdmin.js';
+import { runServerGate } from '../../_lib/moderation.js';
+import { sendPushToUser } from '../../_lib/push.js';
 
 const BLOCK_REASONS = {
   number: 'Sharing phone numbers is not permitted for your safety.',

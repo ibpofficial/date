@@ -1,4 +1,4 @@
-import { verifyFirebaseToken } from '../_lib/auth.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
 import { signChallenge } from './send-delete-code.js';
 
 export default async function handler(req, res) {

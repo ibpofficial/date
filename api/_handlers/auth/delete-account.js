@@ -1,11 +1,11 @@
-import { handleCors } from '../_lib/cors.js';
-import { verifyFirebaseToken } from '../_lib/auth.js';
-import { getAdminAuth, getAdminDb, isFirebaseAdminConfigured } from '../_lib/firebaseAdmin.js';
+import { handleCors } from '../../_lib/cors.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { getAdminAuth, getAdminDb, isFirebaseAdminConfigured } from '../../_lib/firebaseAdmin.js';
 import {
   isSupabaseConfigured,
   listSupabasePrefix,
   deleteFromSupabase,
-} from '../_lib/supabase.js';
+} from '../../_lib/supabase.js';
 
 export async function performAccountDeletion({ uid, adminDb, adminAuth, storage }) {
   // 1. Delete Supabase originals and blurred photos

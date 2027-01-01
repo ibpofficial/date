@@ -1,13 +1,13 @@
 import sharp from 'sharp';
 import crypto from 'node:crypto';
-import { handleCors } from '../_lib/cors.js';
-import { verifyFirebaseToken } from '../_lib/auth.js';
-import { checkRateLimit } from '../_lib/rateLimit.js';
+import { handleCors } from '../../_lib/cors.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { checkRateLimit } from '../../_lib/rateLimit.js';
 import {
   isSupabaseConfigured,
   uploadToSupabase,
   createSignedSupabaseUrl,
-} from '../_lib/supabase.js';
+} from '../../_lib/supabase.js';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);

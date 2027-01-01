@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
-import { verifyFirebaseToken } from '../_lib/auth.js';
-import { checkRateLimit } from '../_lib/rateLimit.js';
-import { readServerEnv } from '../_lib/env.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { checkRateLimit } from '../../_lib/rateLimit.js';
+import { readServerEnv } from '../../_lib/env.js';
 
 function getSecret() {
   return readServerEnv('DELETE_CODE_SECRET') || readServerEnv('GEMINI_API_KEY') || 'unblur-delete-hmac';

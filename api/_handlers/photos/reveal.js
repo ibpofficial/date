@@ -1,7 +1,7 @@
-import { handleCors } from '../_lib/cors.js';
-import { verifyFirebaseToken } from '../_lib/auth.js';
-import { checkRateLimit } from '../_lib/rateLimit.js';
-import { isSupabaseConfigured, createSignedSupabaseUrl } from '../_lib/supabase.js';
+import { handleCors } from '../../_lib/cors.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { checkRateLimit } from '../../_lib/rateLimit.js';
+import { isSupabaseConfigured, createSignedSupabaseUrl } from '../../_lib/supabase.js';
 
 const FIREBASE_DB_URL = (
   process.env.FIREBASE_DATABASE_URL || 'https://unblur-1852a-default-rtdb.firebaseio.com'

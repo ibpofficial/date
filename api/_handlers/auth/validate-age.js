@@ -1,6 +1,6 @@
-import { handleCors } from '../_lib/cors.js';
-import { verifyFirebaseToken } from '../_lib/auth.js';
-import { checkRateLimit } from '../_lib/rateLimit.js';
+import { handleCors } from '../../_lib/cors.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { checkRateLimit } from '../../_lib/rateLimit.js';
 
 export default async function handler(req, res) {
   if (handleCors(req, res)) return;

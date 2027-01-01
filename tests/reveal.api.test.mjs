@@ -27,7 +27,7 @@ describe('POST /api/photos/reveal timed-grant enforcement', () => {
     process.env.SUPABASE_URL = 'https://example.supabase.co';
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
     process.env.FIREBASE_DATABASE_URL = 'https://unblur-test.firebaseio.com';
-    const mod = await import(`../api/photos/reveal.js?t=${Date.now()}`);
+    const mod = await import(`../api/_handlers/photos/reveal.js?t=${Date.now()}`);
     handler = mod.default;
   });
 

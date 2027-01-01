@@ -1,7 +1,7 @@
-import { handleCors } from '../_lib/cors.js';
-import { verifyFirebaseToken } from '../_lib/auth.js';
-import { checkRateLimit } from '../_lib/rateLimit.js';
-import { readServerEnv } from '../_lib/env.js';
+import { handleCors } from '../../_lib/cors.js';
+import { verifyFirebaseToken } from '../../_lib/auth.js';
+import { checkRateLimit } from '../../_lib/rateLimit.js';
+import { readServerEnv } from '../../_lib/env.js';
 
 function buildGroundedFallback({ sharedHighlights = [], situation = 'new_chat', topic }) {
   const first = sharedHighlights[0] || 'your weekend rhythm';
