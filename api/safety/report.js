@@ -48,8 +48,6 @@ export default async function handler(req, res) {
       if (includeEvidence) {
         const msgsSnap = await adminDb
           .ref(`chats/${pairKey}/messages`)
-          .orderByChild('createdAt')
-          .limitToLast(20)
           .get();
         const raw = msgsSnap.val() || {};
         evidence = Object.entries(raw)
@@ -61,7 +59,8 @@ export default async function handler(req, res) {
             createdAt: m.createdAt || 0,
             warned: Boolean(m.warned),
           }))
-          .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
+          .slice(-20);
       }
     }
   }

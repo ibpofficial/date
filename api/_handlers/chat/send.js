@@ -65,7 +65,7 @@ export default async function handler(req, res) {
     adminDb.ref(`blocks/${otherUid}/${user.uid}`).get(),
     adminDb.ref(`users/${user.uid}`).get(),
     adminDb.ref(`users/${otherUid}/onlyICanSendFirstMessage`).get(),
-    adminDb.ref(`chats/${pairKey}/messages`).orderByChild('createdAt').limitToLast(15).get(),
+    adminDb.ref(`chats/${pairKey}/messages`).get(),
   ]);
 
   if (blockA.exists() || blockB.exists()) {

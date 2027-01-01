@@ -56,7 +56,10 @@
     "chats": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted'",
-        ".write": false
+        ".write": false,
+        "messages": {
+          ".indexOn": ["createdAt"]
+        }
       }
     },
     "reveals": {
