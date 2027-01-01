@@ -38,13 +38,6 @@ export function getPairKey(uidA, uidB) {
   return [uidA, uidB].sort().join('_');
 }
 
-function matchesGender(interestedIn, targetGender) {
-  if (!interestedIn || interestedIn === 'Everyone') return true;
-  if (interestedIn === 'Women') return targetGender === 'Woman';
-  if (interestedIn === 'Men') return targetGender === 'Man';
-  return true;
-}
-
 export function AppProvider({ children }) {
   const [user, setUser] = useState(INITIAL_USER);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -132,12 +125,10 @@ export function AppProvider({ children }) {
     return () => unsubscribe();
   }, []);
 
-  // Live subscription to publicProfiles, blocks, and userConnections when signed in
+  // Live subscription to publicProfiles (always attempted when authenticated, including dev admin)
   useEffect(() => {
-    if (!isAuthenticated || !db || !user.id || user.id === 'user-self') {
+    if (!isAuthenticated || !db) {
       setPublicProfiles([]);
-      setBlockedIds([]);
-      setConnectionsMap({});
       return;
     }
 
@@ -153,6 +144,17 @@ export function AppProvider({ children }) {
         setDbError(err?.message || 'Unable to read profiles from Firebase Realtime Database.');
       }
     );
+
+    return () => unsubProfiles();
+  }, [isAuthenticated]);
+
+  // Live subscription to blocks and userConnections for signed-in Firebase users
+  useEffect(() => {
+    if (!isAuthenticated || !db || !user.id || user.id === 'user-self') {
+      setBlockedIds([]);
+      setConnectionsMap({});
+      return;
+    }
 
     const unsubBlocks = onValue(
       ref(db, `blocks/${user.id}`),
@@ -198,7 +200,6 @@ export function AppProvider({ children }) {
     );
 
     return () => {
-      unsubProfiles();
       unsubBlocks();
       unsubUserConns();
       pairUnsubs.forEach((u) => u());
@@ -464,22 +465,11 @@ export function AppProvider({ children }) {
   };
 
   const discoverableProfiles = useMemo(() => {
-    const myAge = Number(user.age) || 25;
-    const [myMinAge, myMaxAge] = user.preferences?.ageRange || [18, 99];
-
     return publicProfiles.filter((p) => {
       if (p.uid === user.id || blockedIds.includes(p.uid) || p.hideFromExplore) return false;
-      if (!matchesGender(user.interestedIn, p.gender)) return false;
-      if (!matchesGender(p.interestedIn, user.gender)) return false;
-
-      const theirAge = Number(p.age) || 25;
-      const [theirMinAge, theirMaxAge] = p.ageRange || [18, 99];
-      if (theirAge < myMinAge || theirAge > myMaxAge) return false;
-      if (myAge < theirMinAge || myAge > theirMaxAge) return false;
-
       return true;
     });
-  }, [publicProfiles, user.id, user.age, user.gender, user.interestedIn, user.preferences?.ageRange, blockedIds]);
+  }, [publicProfiles, user.id, blockedIds]);
 
   const sendConnectionRequest = async (targetProfile) => {
     if (!db || !user.id) return null;
