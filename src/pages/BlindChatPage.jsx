@@ -165,7 +165,8 @@ export default function BlindChatPage() {
   const [sparkLoading, setSparkLoading] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showTimedImage, setShowTimedImage] = useState(false);
-  const [grantedImageUrl, setGrantedImageUrl] = useState('');
+  const [grantedImageUrls, setGrantedImageUrls] = useState([]);
+  const [grantedImageIdx, setGrantedImageIdx] = useState(0);
   const [shieldBlurred, setShieldBlurred] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState('smileys');
@@ -879,8 +880,21 @@ export default function BlindChatPage() {
 
         const handleOpenGrantedImage = async () => {
           if (!otherGrantActive) return;
-          let url = '';
-          if (chat.photoIds?.length && auth?.currentUser) {
+          let resolvedPhotoIds = Array.isArray(chat.photoIds) ? chat.photoIds.filter(Boolean) : [];
+          let blurredMap = {};
+
+          if (db) {
+            const snap = await get(ref(db, `blurredPhotos/${chat.otherUid}`)).catch(() => null);
+            if (snap?.exists()) {
+              blurredMap = snap.val() || {};
+              if (resolvedPhotoIds.length === 0) {
+                resolvedPhotoIds = Object.keys(blurredMap);
+              }
+            }
+          }
+
+          let urls = [];
+          if (resolvedPhotoIds.length && auth?.currentUser) {
             try {
               const token = await auth.currentUser.getIdToken();
               const res = await fetch('/api/photos/reveal', {
@@ -889,26 +903,25 @@ export default function BlindChatPage() {
                   'Content-Type': 'application/json',
                   Authorization: `Bearer ${token}`,
                 },
-                body: JSON.stringify({ targetUid: chat.otherUid, photoIds: chat.photoIds }),
+                body: JSON.stringify({ targetUid: chat.otherUid, photoIds: resolvedPhotoIds }),
               });
               if (res.ok) {
                 const data = await res.json();
-                url = data?.signedUrls?.[0] || '';
+                if (Array.isArray(data?.signedUrls)) {
+                  urls = data.signedUrls.filter(Boolean);
+                }
               }
             } catch {
-              // Fall back below if needed
+              // Fall back to server-saved blurred photos only (never profile avatar)
             }
           }
-          if (!url) {
-            url = chat.otherProfile?.profileAvatar || chat.otherProfile?.selectedAvatar || '';
+
+          if (urls.length === 0) {
+            urls = Object.values(blurredMap).filter(Boolean);
           }
-          if (!url && db) {
-            const snap = await get(ref(db, `blurredPhotos/${chat.otherUid}`)).catch(() => null);
-            if (snap?.exists()) {
-              url = Object.values(snap.val() || {})[0] || '';
-            }
-          }
-          setGrantedImageUrl(url);
+
+          setGrantedImageUrls(urls);
+          setGrantedImageIdx(0);
           setShowTimedImage(true);
         };
 
@@ -1017,34 +1030,54 @@ export default function BlindChatPage() {
                       <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
-                  {grantedImageUrl ? (
-                    <div
-                      className="relative overflow-hidden rounded-xl border border-[#E2E8F0] select-none"
-                      onContextMenu={(e) => e.preventDefault()}
-                    >
-                      <img
-                        src={grantedImageUrl}
-                        alt={chat.codename}
-                        draggable={false}
-                        className={`w-full h-72 object-cover transition-all duration-150 ${
-                          shieldBlurred ? 'blur-2xl scale-105' : ''
-                        }`}
-                        style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
-                      />
+                  {grantedImageUrls.length > 0 ? (
+                    <div className="space-y-2.5">
                       <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 flex items-center justify-center -rotate-12 opacity-25 text-white text-xs font-bold tracking-widest drop-shadow"
+                        className="relative overflow-hidden rounded-xl border border-[#E2E8F0] select-none"
+                        onContextMenu={(e) => e.preventDefault()}
                       >
-                        {user.name || 'unblur'} · PRIVATE
-                      </div>
-                      {shieldBlurred && (
+                        <img
+                          src={grantedImageUrls[grantedImageIdx] || grantedImageUrls[0]}
+                          alt={`${chat.codename} private photo ${grantedImageIdx + 1}`}
+                          draggable={false}
+                          className={`w-full h-72 object-cover transition-all duration-150 ${
+                            shieldBlurred ? 'blur-2xl scale-105' : ''
+                          }`}
+                          style={{ WebkitTouchCallout: 'none', userSelect: 'none' }}
+                        />
                         <div
-                          onClick={() => setShieldBlurred(false)}
-                          className="absolute inset-0 bg-slate-950/75 text-white flex flex-col items-center justify-center gap-1 cursor-pointer p-4"
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 flex items-center justify-center -rotate-12 opacity-25 text-white text-xs font-bold tracking-widest drop-shadow"
                         >
-                          <Lock className="w-6 h-6" aria-hidden="true" />
-                          <span className="text-xs font-semibold">Privacy Shield Active</span>
-                          <span className="text-[11px] text-slate-300">Tap to resume viewing</span>
+                          {user.name || 'unblur'} · PRIVATE
+                        </div>
+                        {shieldBlurred && (
+                          <div
+                            onClick={() => setShieldBlurred(false)}
+                            className="absolute inset-0 bg-slate-950/75 text-white flex flex-col items-center justify-center gap-1 cursor-pointer p-4"
+                          >
+                            <Lock className="w-6 h-6" aria-hidden="true" />
+                            <span className="text-xs font-semibold">Privacy Shield Active</span>
+                            <span className="text-[11px] text-slate-300">Tap to resume viewing</span>
+                          </div>
+                        )}
+                      </div>
+                      {grantedImageUrls.length > 1 && (
+                        <div className="flex items-center justify-center gap-2">
+                          {grantedImageUrls.map((_, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => setGrantedImageIdx(idx)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+                                grantedImageIdx === idx
+                                  ? 'bg-[#0F172A] text-white'
+                                  : 'bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A]'
+                              }`}
+                            >
+                              Photo {idx + 1}
+                            </button>
+                          ))}
                         </div>
                       )}
                     </div>
