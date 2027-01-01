@@ -3,11 +3,15 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
+  signInWithCredential,
+  GoogleAuthProvider,
   getRedirectResult,
   signOut,
   deleteUser,
   reauthenticateWithPopup,
 } from 'firebase/auth';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { get, onValue, push, ref, remove, set, update } from 'firebase/database';
 import { auth, db, googleProvider } from '../firebase';
 import { INITIAL_USER } from '../data/demoData';
@@ -370,7 +374,18 @@ export function AppProvider({ children }) {
     }
     pendingAuthModeRef.current = mode;
     try {
-      const result = await signInWithPopup(auth, googleProvider);
+      let result;
+      if (Capacitor.isNativePlatform()) {
+        const nativeRes = await FirebaseAuthentication.signInWithGoogle();
+        const idToken = nativeRes?.credential?.idToken;
+        if (!idToken) {
+          throw new Error('Google sign-in did not return an ID token.');
+        }
+        const credential = GoogleAuthProvider.credential(idToken);
+        result = await signInWithCredential(auth, credential);
+      } else {
+        result = await signInWithPopup(auth, googleProvider);
+      }
       const fbUser = result.user;
       if (fbUser) {
         try {
@@ -479,6 +494,9 @@ export function AppProvider({ children }) {
 
   const logout = async () => {
     try {
+      if (Capacitor.isNativePlatform()) {
+        await FirebaseAuthentication.signOut().catch(() => {});
+      }
       if (auth) await signOut(auth);
     } catch {
       // Ignore if signed in via admin skip

@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "602615497902-m048rjnoti2i817knch5qej606s41e7d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.unblur.app",
+            "certificate_hash": "d38dfc1d6bd24d8dcb79456b319595aa7fcb6dc6"
+          }
+        },
+        {
           "client_id": "602615497902-mlcha7j11jfemecl965rlrb5qlkkglhj.apps.googleusercontent.com",
           "client_type": 3
         }

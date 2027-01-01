@@ -1,4 +1,14 @@
 {
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS" },
+        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/__/auth/(.*)", "destination": "https://unblur-1852a.firebaseapp.com/__/auth/$1" },
     { "source": "/api/(.*)", "destination": "/api/$1" },

@@ -1,7 +1,22 @@
 import { Component, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Capacitor } from '@capacitor/core';
 import './index.css';
 import App from './App.jsx';
+
+const NATIVE_API_BASE = (
+  import.meta.env.VITE_API_BASE_URL || 'https://unblurme.vercel.app'
+).replace(/\/$/, '');
+
+if (Capacitor.isNativePlatform() && typeof window !== 'undefined') {
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    if (typeof input === 'string' && input.startsWith('/api/')) {
+      return originalFetch(`${NATIVE_API_BASE}${input}`, init);
+    }
+    return originalFetch(input, init);
+  };
+}
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -45,7 +60,7 @@ class ErrorBoundary extends Component {
   }
 }
 
-if ('serviceWorker' in navigator) {
+if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });

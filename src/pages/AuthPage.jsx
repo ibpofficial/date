@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { motion } from 'framer-motion';
 import { Loader2, Smile, Heart, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -14,7 +15,9 @@ export default function AuthPage() {
   const { user, isAuthenticated, authLoading, signInWithGoogle } = useApp();
   const navigate = useNavigate();
 
-  const isInAppBrowser = /Instagram|FBAN|FBAV|Line\/|; wv\)/.test(navigator.userAgent);
+  const isNative = Capacitor.isNativePlatform();
+  const isInAppBrowser =
+    !isNative && /Instagram|FBAN|FBAV|Line\/|; wv\)/.test(navigator.userAgent);
 
   const handleGoogleAuth = async () => {
     setError('');
