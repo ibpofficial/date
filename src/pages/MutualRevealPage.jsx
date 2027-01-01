@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Lock, Unlock, ArrowLeft, ShieldAlert, Clock } from 'lucide-react';
 import AppShell from '../components/AppShell';
@@ -14,10 +14,11 @@ const GRANT_DURATIONS = [
 
 export default function MutualRevealPage() {
   const { id } = useParams();
-  const { chats, requestImageAccess, grantImageAccess, revokeImageAccess, blockUser } = useApp();
+  const { chats, requestImageAccess, grantImageAccess, revokeImageAccess, blockUser, reportScreenshotAttempt } = useApp();
   const chat = chats.find((c) => c.id === id);
   const [originalUrls, setOriginalUrls] = useState([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const screenshotAlertSentRef = useRef(false);
 
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
@@ -58,6 +59,46 @@ export default function MutualRevealPage() {
     loadOriginals();
     return () => { active = false; };
   }, [otherGrantActive, chat?.otherUid, chat?.photoIds]);
+
+  useEffect(() => {
+    if (!otherGrantActive || !chat?.pairKey) return undefined;
+    const notifyOnce = () => {
+      if (screenshotAlertSentRef.current) return;
+      screenshotAlertSentRef.current = true;
+      reportScreenshotAttempt(chat.pairKey, 'image');
+    };
+    const isShortcut = (e) => {
+      const k = String(e.key || '').toLowerCase();
+      return (
+        e.key === 'PrintScreen' ||
+        ((e.ctrlKey || e.metaKey) && (k === 's' || k === 'p')) ||
+        (e.metaKey && e.shiftKey && ['3', '4', '5', 's'].includes(k))
+      );
+    };
+    const onKeyDown = (e) => {
+      if (isShortcut(e)) {
+        e.preventDefault();
+        notifyOnce();
+      }
+    };
+    const onKeyUp = (e) => {
+      if (e.key === 'PrintScreen') notifyOnce();
+    };
+    const onBlur = () => notifyOnce();
+    const onVis = () => {
+      if (document.hidden) notifyOnce();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [otherGrantActive, chat?.pairKey, reportScreenshotAttempt]);
 
   if (!chat) {
     return (

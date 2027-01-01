@@ -104,14 +104,6 @@ export default async function handler(req, res) {
     });
   }
 
-  const lastThree = humanMessages.slice(-3);
-  if (lastThree.length === 3 && lastThree.every((m) => m.senderUid === user.uid)) {
-    return res.status(400).json({
-      result: 'block',
-      reason: 'Wait for them to reply before sending another message.',
-    });
-  }
-
   const gateResult = await runServerGate({
     text: trimmed,
     senderUid: user.uid,
@@ -217,8 +209,22 @@ export default async function handler(req, res) {
   const now = Date.now();
   const timestamp = new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const isWarnedDelivery = Boolean(isWarn && confirmWarn);
+  const metaSnap = await adminDb.ref(`chats/${pairKey}/meta/disappearAfterMs`).get();
+  const disappearAfterMs = Number(metaSnap.val() || 0);
   if (isWarnedDelivery) {
     await adminDb.ref(`chats/${pairKey}/meta`).update({ hasWarnings: true });
+  }
+
+  // Opportunistically clean up expired disappearing messages
+  const expiredIds = recentMessages
+    .filter((m) => m.expiresAt && Number(m.expiresAt) <= now)
+    .map((m) => m.id);
+  if (expiredIds.length > 0) {
+    const cleanupPatch = {};
+    for (const expId of expiredIds) {
+      cleanupPatch[expId] = null;
+    }
+    await adminDb.ref(`chats/${pairKey}/messages`).update(cleanupPatch).catch(() => {});
   }
 
   const newMsgRef = adminDb.ref(`chats/${pairKey}/messages`).push();
@@ -227,6 +233,7 @@ export default async function handler(req, res) {
     text: trimmed,
     timestamp,
     createdAt: now,
+    ...(disappearAfterMs > 0 ? { expiresAt: now + disappearAfterMs } : {}),
     ...(isWarnedDelivery ? { warned: true } : {}),
   });
 

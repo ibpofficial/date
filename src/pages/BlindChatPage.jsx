@@ -1,6 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Lock, ShieldAlert, Send, Unlock, Sparkles, Clock, Eye, X, RefreshCw, Ban } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowLeft,
+  ArrowDown,
+  Lock,
+  ShieldAlert,
+  Send,
+  Unlock,
+  Sparkles,
+  Clock,
+  Eye,
+  X,
+  RefreshCw,
+  Ban,
+  Smile,
+  Frown,
+  Reply,
+  Zap,
+  Search,
+  Timer,
+  MoreVertical,
+} from 'lucide-react';
 import { get, ref } from 'firebase/database';
 import { auth, db } from '../firebase';
 import { useApp } from '../context/AppContext';
@@ -11,6 +32,96 @@ import {
   extractVisibleProfileChunks,
   findSharedHighlights,
 } from '../utils/sparkRag';
+import {
+  ALL_EMOJIS,
+  EMOJI_CATEGORIES,
+  QUICK_SHORTCUT_EMOJIS,
+  expandEmojiShortcuts,
+  markChatRead,
+  searchEmojiShortcuts,
+} from '../data/chatEmojis';
+
+function formatDayLabel(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfMsgDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfToday - startOfMsgDay) / 86_400_000);
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: now.getFullYear() !== d.getFullYear() ? 'numeric' : undefined });
+}
+
+function parseQuotedMessage(text) {
+  if (typeof text !== 'string' || !text.startsWith('↩ "')) {
+    return { quote: '', body: text };
+  }
+  const match = text.match(/^↩ "([^"\n]{1,140})"\n([\s\S]+)$/);
+  if (!match) return { quote: '', body: text };
+  return { quote: match[1], body: match[2] };
+}
+
+function BetterHeartIcon({ className = 'w-3.5 h-3.5', filled = true }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+        fill={filled ? '#F43F5E' : 'none'}
+        stroke={filled ? '#E11D48' : 'currentColor'}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {filled && (
+        <path
+          d="M7.2 6.4c-.9.35-1.6 1.15-1.8 2.1"
+          stroke="#FFE4E6"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      )}
+    </svg>
+  );
+}
+
+const DISAPPEAR_OPTIONS = [
+  { label: 'Off', ms: 0 },
+  { label: '1m', ms: 60_000 },
+  { label: '1h', ms: 3_600_000 },
+  { label: '24h', ms: 86_400_000 },
+  { label: '7d', ms: 604_800_000 },
+];
+
+function formatRemainingShort(ms) {
+  if (ms <= 0) return '0s';
+  const sec = Math.ceil(ms / 1000);
+  if (sec < 60) return `${sec}s`;
+  const min = Math.ceil(sec / 60);
+  if (min < 60) return `${min}m`;
+  const hr = Math.ceil(min / 60);
+  if (hr < 24) return `${hr}h`;
+  return `${Math.ceil(hr / 24)}d`;
+}
+
+function isScreenshotShortcut(e) {
+  const key = String(e.key || '').toLowerCase();
+  if (e.key === 'PrintScreen') return true;
+  if ((e.ctrlKey || e.metaKey) && (key === 's' || key === 'p')) return true;
+  if (e.metaKey && e.shiftKey && ['3', '4', '5', 's'].includes(key)) return true;
+  return false;
+}
+
+const REACTION_OPTIONS = [
+  { key: 'heart', label: 'Heart' },
+  { key: 'smile', label: 'Smile' },
+  { key: 'sad', label: 'Sad' },
+];
 
 const SPARK_TOPIC_OPTIONS = [
   'Faith & Life Purpose',
@@ -27,6 +138,9 @@ export default function BlindChatPage() {
     user,
     chats,
     sendMessage,
+    reactToMessage,
+    reportScreenshotAttempt,
+    setDisappearingMessages,
     setSparkConsent,
     blockUser,
     submitReport,
@@ -53,6 +167,23 @@ export default function BlindChatPage() {
   const [showTimedImage, setShowTimedImage] = useState(false);
   const [grantedImageUrl, setGrantedImageUrl] = useState('');
   const [shieldBlurred, setShieldBlurred] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [emojiCategory, setEmojiCategory] = useState('smileys');
+  const [emojiSearch, setEmojiSearch] = useState('');
+  const [instantEmojiSend, setInstantEmojiSend] = useState(false);
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [grantPreset, setGrantPreset] = useState('5');
+  const [customGrantMins, setCustomGrantMins] = useState('10');
+  const [heartBurst, setHeartBurst] = useState({ msgId: null, key: 0 });
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const moreMenuRef = useRef(null);
+  const messagesContainerRef = useRef(null);
+  const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
+  const screenshotAlertSentRef = useRef(false);
+
+  const chat = chats.find((c) => c.id === id);
 
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
@@ -60,32 +191,80 @@ export default function BlindChatPage() {
   }, []);
 
   useEffect(() => {
-    if (!showTimedImage) {
-      setShieldBlurred(false);
-      return undefined;
-    }
-    const onBlur = () => setShieldBlurred(true);
-    const onFocus = () => setShieldBlurred(false);
-    const onVis = () => setShieldBlurred(document.hidden);
-    const onKeyDown = (e) => {
-      if (e.key === 'PrintScreen' || ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 's' || e.key.toLowerCase() === 'p'))) {
-        e.preventDefault();
-        setShieldBlurred(true);
+    if (!showMoreMenu) return undefined;
+    const onPointerDown = (e) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+        setShowMoreMenu(false);
       }
     };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setShowMoreMenu(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMoreMenu]);
+
+  // Detect screenshot attempts in DMs and on private images; alert the other user on first attempt
+  useEffect(() => {
+    if (!chat?.pairKey) return undefined;
+    const notifyOnce = (source) => {
+      if (screenshotAlertSentRef.current) return;
+      screenshotAlertSentRef.current = true;
+      reportScreenshotAttempt(chat.pairKey, source);
+    };
+
+    const onKeyDown = (e) => {
+      if (isScreenshotShortcut(e)) {
+        e.preventDefault();
+        if (showTimedImage) setShieldBlurred(true);
+        notifyOnce(showTimedImage ? 'image' : 'dm');
+      }
+    };
+    const onKeyUp = (e) => {
+      if (e.key === 'PrintScreen') {
+        if (showTimedImage) setShieldBlurred(true);
+        notifyOnce(showTimedImage ? 'image' : 'dm');
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+
+    if (!showTimedImage) {
+      setShieldBlurred(false);
+      return () => {
+        window.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('keyup', onKeyUp);
+      };
+    }
+
+    const onBlur = () => {
+      setShieldBlurred(true);
+      notifyOnce('image');
+    };
+    const onFocus = () => setShieldBlurred(false);
+    const onVis = () => {
+      if (document.hidden) {
+        setShieldBlurred(true);
+        notifyOnce('image');
+      }
+    };
+
     window.addEventListener('blur', onBlur);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('keydown', onKeyDown);
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVis);
-      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [showTimedImage]);
-
-  const chat = chats.find((c) => c.id === id);
+  }, [showTimedImage, chat?.pairKey, reportScreenshotAttempt]);
 
   // Individual Spark: user can turn on Spark anytime for themselves without waiting for the other person
   useEffect(() => {
@@ -125,6 +304,39 @@ export default function BlindChatPage() {
     };
   }, [chat?.userConsentedSpark, chat?.pairKey, chat?.messages?.length, chat?.otherProfile, chat?.codename, user]);
 
+  // Mark chat as read & auto-scroll to newest message
+  useEffect(() => {
+    if (!chat?.pairKey) return;
+    markChatRead(chat.pairKey, Date.now());
+  }, [chat?.pairKey, chat?.messages?.length]);
+
+  useEffect(() => {
+    if (!showScrollBottom) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chat?.messages?.length, showScrollBottom]);
+
+  // Live :shortcode autocomplete matches
+  const colonMatch = useMemo(() => {
+    const m = draft.match(/(?:^|\s):([a-z0-9_]{1,20})$/i);
+    if (!m) return null;
+    const items = searchEmojiShortcuts(m[1], 7);
+    return items.length > 0 ? { query: m[1], items } : null;
+  }, [draft]);
+
+  const filteredPickerEmojis = useMemo(() => {
+    const q = emojiSearch.trim().toLowerCase();
+    if (q) {
+      return ALL_EMOJIS.filter(
+        (item) =>
+          item.code.toLowerCase().includes(q) ||
+          (item.keywords || '').toLowerCase().includes(q) ||
+          item.char.includes(q)
+      );
+    }
+    return EMOJI_CATEGORIES.find((c) => c.id === emojiCategory)?.items || [];
+  }, [emojiCategory, emojiSearch]);
+
   if (!chat) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col items-center justify-center p-6 space-y-4">
@@ -146,12 +358,23 @@ export default function BlindChatPage() {
     abuse: 'Abusive language is not allowed. Please keep conversations respectful.',
   };
 
-  const handleSend = async (e) => {
-    e.preventDefault();
+  const sendRawText = async (rawText, { clearDraft = false } = {}) => {
     setSendError('');
     setPendingWarn(null);
-    if (!draft.trim() || sending) return;
-    const local = screen(draft);
+    const expanded = expandEmojiShortcuts(rawText).trim();
+    if (!expanded || sending) return;
+
+    const finalBody =
+      clearDraft && replyingTo
+        ? `↩ "${String(replyingTo.text || '').replace(/\s+/g, ' ').slice(0, 80)}"\n${expanded}`
+        : expanded;
+
+    if (finalBody.length > 1000) {
+      setSendError('Message is too long (max 1000 characters).');
+      return;
+    }
+
+    const local = screen(finalBody);
     if (local.category === 'selfharm') {
       setHelplineBanner('14416');
     }
@@ -159,21 +382,26 @@ export default function BlindChatPage() {
       setSendError(LOCAL_BLOCK_MESSAGES[local.category] || 'This message cannot be sent.');
       return;
     }
-    const text = draft;
+
     setSending(true);
     try {
-      const res = await sendMessage(chat.pairKey, text);
+      const res = await sendMessage(chat.pairKey, finalBody);
       if (res?.helpline) {
         setHelplineBanner(res.helpline);
       }
       if (res?.result === 'warn') {
         setPendingWarn({
-          text,
+          text: finalBody,
           gentlerRewrite: res.gentlerRewrite || '',
           prompt: res.prompt || 'This might make them uncomfortable. Want to say it differently?',
         });
       } else {
-        setDraft('');
+        if (clearDraft) {
+          setDraft('');
+          setReplyingTo(null);
+        }
+        setShowScrollBottom(false);
+        setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
       }
     } catch (err) {
       if (err?.helpline) {
@@ -182,6 +410,62 @@ export default function BlindChatPage() {
       setSendError(err?.message || 'Message blocked by safety rules.');
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleSend = async (e) => {
+    e.preventDefault();
+    await sendRawText(draft, { clearDraft: true });
+  };
+
+  const insertEmojiIntoDraft = (emojiChar) => {
+    const el = inputRef.current;
+    if (el && typeof el.selectionStart === 'number') {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const next = draft.slice(0, start) + emojiChar + draft.slice(end);
+      setDraft(next);
+      requestAnimationFrame(() => {
+        el.focus();
+        const pos = start + emojiChar.length;
+        el.setSelectionRange(pos, pos);
+      });
+    } else {
+      setDraft((prev) => prev + emojiChar);
+      inputRef.current?.focus();
+    }
+  };
+
+  const applyColonShortcut = (emojiChar) => {
+    setDraft((prev) => prev.replace(/:([a-z0-9_]{1,20})$/i, `${emojiChar} `));
+    inputRef.current?.focus();
+  };
+
+  const handleQuickEmojiClick = async (emojiChar) => {
+    if (instantEmojiSend) {
+      await sendRawText(emojiChar, { clearDraft: false });
+    } else {
+      insertEmojiIntoDraft(emojiChar);
+    }
+  };
+
+  const handleMessagesScroll = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distanceFromBottom > 140);
+  };
+
+  const handleReact = async (msg, reactionKey) => {
+    const currentMine = msg.reactions?.[user.id] || null;
+    const willAddHeart = reactionKey === 'heart' && currentMine !== 'heart';
+    if (willAddHeart) {
+      setHeartBurst({ msgId: msg.id, key: Date.now() });
+    }
+    try {
+      await reactToMessage(chat.pairKey, msg.id, reactionKey);
+    } catch (err) {
+      setSendError(err?.message || 'Could not update reaction.');
     }
   };
 
@@ -288,6 +572,30 @@ export default function BlindChatPage() {
         </div>
 
         <div className="flex items-center gap-1.5 flex-shrink-0">
+          <label className="sr-only" htmlFor="disappear-select">Disappearing messages timer</label>
+          <div
+            title="Disappearing messages timer"
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium min-h-[40px] border transition-colors ${
+              chat.disappearAfterMs > 0
+                ? 'bg-amber-50 border-amber-200 text-amber-800'
+                : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569]'
+            }`}
+          >
+            <Timer className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+            <select
+              id="disappear-select"
+              value={String(chat.disappearAfterMs || 0)}
+              onChange={(e) => setDisappearingMessages(chat.pairKey, Number(e.target.value)).catch(() => {})}
+              className="bg-transparent font-semibold focus:outline-none cursor-pointer"
+            >
+              {DISAPPEAR_OPTIONS.map((opt) => (
+                <option key={opt.ms} value={String(opt.ms)}>
+                  {opt.ms === 0 ? 'Timer: Off' : `Disappear: ${opt.label}`}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <button
             type="button"
             onClick={() => setSparkConsent(chat.pairKey, !chat.userConsentedSpark)}
@@ -313,39 +621,61 @@ export default function BlindChatPage() {
             </button>
           )}
 
-          <Link
-            to={`/reveal/${chat.id}`}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium min-h-[40px] transition-colors ${
-              chat.isRevealed
-                ? 'bg-[#DCFCE7] text-[#166534]'
-                : 'bg-[#0F172A] text-white hover:bg-[#1E293B]'
-            }`}
-          >
-            {chat.isRevealed ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-            <span>{chat.isRevealed ? 'Revealed' : 'Reveal'}</span>
-          </Link>
+          <div className="relative" ref={moreMenuRef}>
+            <button
+              type="button"
+              onClick={() => setShowMoreMenu((v) => !v)}
+              aria-label="Conversation options"
+              aria-expanded={showMoreMenu}
+              title="Reveal, Block, or Report"
+              className="p-2 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A] min-w-[40px] min-h-[40px] flex items-center justify-center transition-colors"
+            >
+              <MoreVertical className="w-4 h-4" aria-hidden="true" />
+            </button>
 
-          <button
-            type="button"
-            onClick={handleOneTapBlock}
-            title="Block user"
-            aria-label="Block user"
-            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-full border border-[#E2E8F0] text-[#475569] hover:text-red-600 hover:bg-red-50 text-xs font-medium min-h-[40px]"
-          >
-            <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">Block</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowReportModal(true)}
-            title="Report user"
-            aria-label="Report user"
-            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-full border border-[#E2E8F0] text-[#475569] hover:text-amber-700 hover:bg-amber-50 text-xs font-medium min-h-[40px]"
-          >
-            <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden md:inline">Report</span>
-          </button>
+            {showMoreMenu && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-2 w-48 rounded-2xl bg-white border border-[#E2E8F0] shadow-xl py-1.5 z-40"
+              >
+                <Link
+                  to={`/reveal/${chat.id}`}
+                  role="menuitem"
+                  onClick={() => setShowMoreMenu(false)}
+                  className={`flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium hover:bg-[#F8FAFC] ${
+                    chat.isRevealed ? 'text-[#166534]' : 'text-[#0F172A]'
+                  }`}
+                >
+                  {chat.isRevealed ? <Unlock className="w-4 h-4" aria-hidden="true" /> : <Lock className="w-4 h-4" aria-hidden="true" />}
+                  <span>{chat.isRevealed ? 'Revealed' : 'Reveal'}</span>
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    handleOneTapBlock();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-red-600 hover:bg-red-50 text-left"
+                >
+                  <Ban className="w-4 h-4" aria-hidden="true" />
+                  <span>Block</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowMoreMenu(false);
+                    setShowReportModal(true);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-medium text-amber-700 hover:bg-amber-50 text-left"
+                >
+                  <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+                  <span>Report</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -478,39 +808,39 @@ export default function BlindChatPage() {
         };
 
         return (
-          <div className="px-4 sm:px-6 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] flex-shrink-0">
-            <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
+          <div className="px-4 sm:px-6 py-1.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex-shrink-0">
+            <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {otherGrantActive ? (
                   <button
                     type="button"
                     onClick={handleOpenGrantedImage}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
                   >
-                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                    <Eye className="w-3 h-3" aria-hidden="true" />
                     <span>
-                      View Private Image ({Math.floor(otherRemainingSec / 60)}m {otherRemainingSec % 60}s)
+                      Private Photo ({Math.floor(otherRemainingSec / 60)}m {otherRemainingSec % 60}s)
                     </span>
                   </button>
                 ) : imgAcc.iRequested ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] text-[#475569] font-medium">
-                    <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                    Image access requested
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] text-[#475569] font-medium">
+                    <Clock className="w-3 h-3" aria-hidden="true" />
+                    Photo requested
                   </span>
                 ) : (
                   <button
                     type="button"
                     onClick={() => requestImageAccess(chat.pairKey)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] hover:bg-[#F1F5F9] text-[#0F172A] font-medium"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E2E8F0] hover:bg-[#F1F5F9] text-[#0F172A] font-medium"
                   >
-                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Request Image Access</span>
+                    <Lock className="w-3 h-3" aria-hidden="true" />
+                    <span>Request Photo</span>
                   </button>
                 )}
 
                 {myGrantActive && (
-                  <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#DBEAFE] text-[#1D4ED8] font-medium">
-                    <span>Sharing your image ({myRemainingMin}m left)</span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DBEAFE] text-[#1D4ED8] font-medium">
+                    <span>Sharing ({myRemainingMin}m)</span>
                     <button
                       type="button"
                       onClick={() => revokeImageAccess(chat.pairKey)}
@@ -523,25 +853,45 @@ export default function BlindChatPage() {
               </div>
 
               {imgAcc.otherRequested && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-[#0F172A]">
-                    {chat.codename} asked for image access:
-                  </span>
-                  {[
-                    { label: '5m', mins: 5 },
-                    { label: '15m', mins: 15 },
-                    { label: '1h', mins: 60 },
-                    { label: '24h', mins: 1440 },
-                  ].map((opt) => (
-                    <button
-                      key={opt.mins}
-                      type="button"
-                      onClick={() => grantImageAccess(chat.pairKey, chat.otherUid, opt.mins)}
-                      className="px-2.5 py-1 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold"
-                    >
-                      Allow {opt.label}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-1.5">
+                  <span className="font-medium text-[#475569] hidden sm:inline">Photo request:</span>
+                  <select
+                    aria-label="Choose image access duration"
+                    value={grantPreset}
+                    onChange={(e) => setGrantPreset(e.target.value)}
+                    className="px-2 py-1 rounded-full bg-white border border-[#E2E8F0] text-[#0F172A] font-medium"
+                  >
+                    <option value="5">5m</option>
+                    <option value="15">15m</option>
+                    <option value="60">1h</option>
+                    <option value="1440">24h</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  {grantPreset === 'custom' && (
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={1}
+                        max={1440}
+                        aria-label="Custom minutes"
+                        value={customGrantMins}
+                        onChange={(e) => setCustomGrantMins(e.target.value)}
+                        className="w-14 px-2 py-1 rounded-full bg-white border border-[#E2E8F0] text-[#0F172A] text-center font-medium"
+                      />
+                      <span className="text-[#64748B]">m</span>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rawMins = grantPreset === 'custom' ? Number(customGrantMins) : Number(grantPreset);
+                      const mins = Number.isFinite(rawMins) ? Math.min(1440, Math.max(1, Math.round(rawMins))) : 5;
+                      grantImageAccess(chat.pairKey, chat.otherUid, mins);
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold"
+                  >
+                    Allow
+                  </button>
                 </div>
               )}
             </div>
@@ -606,64 +956,299 @@ export default function BlindChatPage() {
         );
       })()}
 
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
-        <div className="max-w-4xl mx-auto space-y-4">
-          {chat.messages.length === 0 && (
-            <p className="text-center text-sm text-[#64748B] py-12">
-              Say hello, or turn on <strong>Spark</strong> for AI conversation starters.
-            </p>
-          )}
-          {chat.messages.map((msg) => {
-            const isSelf = msg.sender === 'self';
-            const isSparkMsg = msg.sender === 'spark';
-            const isCoveredWarned = !isSelf && Boolean(msg.warned) && !revealedWarnedIds[msg.id];
-            return (
-              <div key={msg.id} className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
-                {isSparkMsg && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-[10px] font-semibold">
-                    <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
-                    AI Message · Conversation Helper
-                  </span>
-                )}
-                {isCoveredWarned ? (
-                  <div className="max-w-[82%] sm:max-w-[68%] rounded-xl px-4 py-3 bg-amber-50 border border-amber-200 text-amber-950 space-y-2 rounded-bl-sm">
-                    <p className="text-xs font-medium">
-                      This message was flagged as potentially uncomfortable.
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setRevealedWarnedIds((prev) => ({ ...prev, [msg.id]: true }))}
-                        className="px-3 py-1 rounded-full bg-white border border-amber-300 text-xs font-semibold text-[#0F172A] hover:bg-amber-100"
+      <div
+        ref={messagesContainerRef}
+        onScroll={handleMessagesScroll}
+        className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 relative"
+      >
+        <div className="max-w-4xl mx-auto">
+          {(() => {
+            const visibleMessages = chat.messages.filter(
+              (m) => !m.expiresAt || Number(m.expiresAt) > nowMs
+            );
+            if (visibleMessages.length === 0) {
+              return (
+                <div className="text-center py-12 space-y-2">
+                  <p className="text-sm text-[#64748B]">
+                    Say hello, or turn on <strong>Spark</strong> for conversation starters.
+                  </p>
+                </div>
+              );
+            }
+            return visibleMessages.map((msg, idx) => {
+              const prevMsg = idx > 0 ? visibleMessages[idx - 1] : null;
+              const nextMsg = idx < visibleMessages.length - 1 ? visibleMessages[idx + 1] : null;
+              const prevDay = prevMsg?.createdAt ? formatDayLabel(prevMsg.createdAt) : '';
+              const currDay = msg.createdAt ? formatDayLabel(msg.createdAt) : '';
+              const showDayDivider = Boolean(currDay && currDay !== prevDay);
+
+              if (msg.sender === 'system') {
+                const isScreenshotAlert = msg.systemType === 'screenshot_alert';
+                return (
+                  <div key={msg.id}>
+                    {showDayDivider && (
+                      <div className="flex items-center justify-center my-4">
+                        <span className="px-3 py-1 rounded-full bg-[#E2E8F0]/70 text-[#475569] text-[11px] font-medium">
+                          {currDay}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-center my-3">
+                      <div
+                        role={isScreenshotAlert ? 'alert' : 'status'}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border ${
+                          isScreenshotAlert
+                            ? 'bg-red-50 border-red-200 text-red-700'
+                            : 'bg-[#F1F5F9] border-[#E2E8F0] text-[#475569]'
+                        }`}
                       >
-                        Tap to view
-                      </button>
-                      <Link
-                        to="/safety"
-                        className="px-3 py-1 rounded-full bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
-                      >
-                        Report
-                      </Link>
+                        {isScreenshotAlert ? (
+                          <ShieldAlert className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Timer className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+                        )}
+                        <span>{msg.text}</span>
+                      </div>
                     </div>
                   </div>
-                ) : (
+                );
+              }
+
+              const isSelf = msg.sender === 'self';
+              const isSparkMsg = msg.sender === 'spark';
+              const isCoveredWarned = !isSelf && Boolean(msg.warned) && !revealedWarnedIds[msg.id];
+              const sameAsPrev =
+                Boolean(prevMsg) &&
+                !showDayDivider &&
+                prevMsg.sender === msg.sender &&
+                !prevMsg.warned;
+              const sameAsNext =
+                Boolean(nextMsg) &&
+                (!nextMsg.createdAt || formatDayLabel(nextMsg.createdAt) === currDay) &&
+                nextMsg.sender === msg.sender &&
+                !msg.warned;
+              const { quote, body } = parseQuotedMessage(msg.text);
+              const expiresInMs = msg.expiresAt ? Number(msg.expiresAt) - nowMs : 0;
+
+              return (
+                <div key={msg.id}>
+                  {showDayDivider && (
+                    <div className="flex items-center justify-center my-4">
+                      <span className="px-3 py-1 rounded-full bg-[#E2E8F0]/70 text-[#475569] text-[11px] font-medium">
+                        {currDay}
+                      </span>
+                    </div>
+                  )}
                   <div
-                    className={`max-w-[82%] sm:max-w-[68%] rounded-xl px-4 py-3 text-sm leading-relaxed ${
-                      isSelf
-                        ? 'bg-[#0F172A] text-white rounded-br-sm'
-                        : isSparkMsg
-                          ? 'bg-[#EFF6FF] text-[#0F172A] border border-[#BFDBFE] rounded-bl-sm'
-                          : 'bg-white text-[#0F172A] border border-[#E2E8F0] rounded-bl-sm shadow-xs'
+                    className={`group flex flex-col ${isSelf ? 'items-end' : 'items-start'} ${
+                      sameAsPrev ? 'mt-1' : 'mt-3.5'
                     }`}
                   >
-                    {msg.text}
+                    {isSparkMsg && !sameAsPrev && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-[10px] font-semibold">
+                        <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
+                        AI Message · Conversation Helper
+                      </span>
+                    )}
+                    {isCoveredWarned ? (
+                      <div className="max-w-[82%] sm:max-w-[68%] rounded-xl px-4 py-3 bg-amber-50 border border-amber-200 text-amber-950 space-y-2 rounded-bl-sm">
+                        <p className="text-xs font-medium">
+                          This message was flagged as potentially uncomfortable.
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setRevealedWarnedIds((prev) => ({ ...prev, [msg.id]: true }))}
+                            className="px-3 py-1 rounded-full bg-white border border-amber-300 text-xs font-semibold text-[#0F172A] hover:bg-amber-100"
+                          >
+                            Tap to view
+                          </button>
+                          <Link
+                            to="/safety"
+                            className="px-3 py-1 rounded-full bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
+                          >
+                            Report
+                          </Link>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className={`flex items-end gap-1.5 max-w-[85%] sm:max-w-[70%] ${isSelf ? 'flex-row-reverse' : 'flex-row'}`}>
+                        <div className="relative">
+                          <div
+                            onDoubleClick={() => {
+                              if (!isSparkMsg) handleReact(msg, 'heart');
+                            }}
+                            className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words select-text ${
+                              isSelf
+                                ? 'bg-[#0F172A] text-white rounded-br-sm'
+                                : isSparkMsg
+                                  ? 'bg-[#EFF6FF] text-[#0F172A] border border-[#BFDBFE] rounded-bl-sm'
+                                  : 'bg-white text-[#0F172A] border border-[#E2E8F0] rounded-bl-sm shadow-xs'
+                            }`}
+                          >
+                            {quote && (
+                              <div
+                                className={`mb-1.5 pl-2.5 border-l-2 text-xs opacity-80 line-clamp-2 ${
+                                  isSelf ? 'border-white/50 text-slate-200' : 'border-[#2563EB] text-[#475569]'
+                                }`}
+                              >
+                                {quote}
+                              </div>
+                            )}
+                            {body}
+                          </div>
+
+                          {/* Heart burst animation overlay */}
+                          <AnimatePresence>
+                            {heartBurst.msgId === msg.id && (
+                              <motion.div
+                                key={heartBurst.key}
+                                initial={{ opacity: 0, scale: 0.4, y: 8 }}
+                                animate={{ opacity: [0, 1, 1, 0], scale: [0.5, 1.35, 1.15, 0.9], y: [8, -14, -28, -42] }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 0.85, ease: 'easeOut' }}
+                                className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 flex items-center gap-1"
+                              >
+                                <BetterHeartIcon className="w-7 h-7 drop-shadow-md" filled />
+                                <motion.span
+                                  initial={{ opacity: 0, x: -4, y: 4, scale: 0.5 }}
+                                  animate={{ opacity: [0, 0.9, 0], x: -12, y: -16, scale: 0.8 }}
+                                  transition={{ duration: 0.75 }}
+                                >
+                                  <BetterHeartIcon className="w-3.5 h-3.5" filled />
+                                </motion.span>
+                                <motion.span
+                                  initial={{ opacity: 0, x: 4, y: 4, scale: 0.5 }}
+                                  animate={{ opacity: [0, 0.9, 0], x: 12, y: -18, scale: 0.75 }}
+                                  transition={{ duration: 0.8 }}
+                                >
+                                  <BetterHeartIcon className="w-3 h-3" filled />
+                                </motion.span>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+
+                          {/* Active reaction badges */}
+                          {msg.reactions && Object.keys(msg.reactions).length > 0 && (
+                            <div className={`flex items-center gap-1 mt-1 ${isSelf ? 'justify-end' : 'justify-start'}`}>
+                              {REACTION_OPTIONS.map(({ key, label }) => {
+                                const entries = Object.entries(msg.reactions || {}).filter(([, val]) => val === key);
+                                if (entries.length === 0) return null;
+                                const isMine = msg.reactions?.[user.id] === key;
+                                return (
+                                  <motion.button
+                                    key={key}
+                                    type="button"
+                                    initial={{ scale: 0.7 }}
+                                    animate={{ scale: 1 }}
+                                    whileTap={{ scale: 0.9 }}
+                                    onClick={() => handleReact(msg, key)}
+                                    aria-label={`${label} reaction (${entries.length})`}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium shadow-2xs transition-colors ${
+                                      isMine
+                                        ? key === 'heart'
+                                          ? 'bg-rose-50 border-rose-200 text-rose-700'
+                                          : key === 'smile'
+                                            ? 'bg-amber-50 border-amber-200 text-amber-700'
+                                            : 'bg-sky-50 border-sky-200 text-sky-700'
+                                        : 'bg-white border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC]'
+                                    }`}
+                                  >
+                                    {key === 'heart' && <BetterHeartIcon className="w-3.5 h-3.5" filled />}
+                                    {key === 'smile' && <Smile className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />}
+                                    {key === 'sad' && <Frown className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />}
+                                    {entries.length > 1 && <span>{entries.length}</span>}
+                                  </motion.button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {!isSparkMsg && (
+                          <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 bg-white/95 border border-[#E2E8F0] rounded-full px-1 py-0.5 shadow-xs transition-opacity">
+                            <button
+                              type="button"
+                              onClick={() => handleReact(msg, 'heart')}
+                              title="Heart"
+                              aria-label="React with heart"
+                              className="p-1 rounded-full hover:bg-rose-50 text-[#64748B] hover:text-rose-600"
+                            >
+                              <BetterHeartIcon
+                                className="w-3.5 h-3.5"
+                                filled={msg.reactions?.[user.id] === 'heart'}
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleReact(msg, 'smile')}
+                              title="Smile"
+                              aria-label="React with smile"
+                              className={`p-1 rounded-full hover:bg-amber-50 ${
+                                msg.reactions?.[user.id] === 'smile' ? 'text-amber-500' : 'text-[#64748B] hover:text-amber-600'
+                              }`}
+                            >
+                              <Smile className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleReact(msg, 'sad')}
+                              title="Sad"
+                              aria-label="React with sad"
+                              className={`p-1 rounded-full hover:bg-sky-50 ${
+                                msg.reactions?.[user.id] === 'sad' ? 'text-sky-600' : 'text-[#64748B] hover:text-sky-600'
+                              }`}
+                            >
+                              <Frown className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReplyingTo(msg);
+                                inputRef.current?.focus();
+                              }}
+                              title="Reply to message"
+                              aria-label="Reply to message"
+                              className="p-1 rounded-full text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]"
+                            >
+                              <Reply className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {(!sameAsNext || expiresInMs > 0) && (
+                      <div className="flex items-center gap-1.5 mt-1 px-1 text-[11px] text-[#64748B]">
+                        {!sameAsNext && <span>{msg.timestamp}</span>}
+                        {expiresInMs > 0 && (
+                          <span className="inline-flex items-center gap-0.5 text-amber-700" title="Disappearing message">
+                            <Timer className="w-2.5 h-2.5" aria-hidden="true" />
+                            {formatRemainingShort(expiresInMs)}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
-                )}
-                <span className="text-[11px] text-[#64748B] mt-1 px-1">{msg.timestamp}</span>
-              </div>
-            );
-          })}
+                </div>
+              );
+            });
+          })()}
+          <div ref={messagesEndRef} />
         </div>
+
+        {showScrollBottom && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowScrollBottom(false);
+              messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="sticky bottom-3 left-1/2 -translate-x-1/2 mx-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0F172A] text-white text-xs font-medium shadow-lg hover:bg-[#1E293B]"
+          >
+            <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Latest</span>
+          </button>
+        )}
       </div>
 
       {/* Topic Picker */}
@@ -725,7 +1310,7 @@ export default function BlindChatPage() {
         </div>
       )}
 
-      <form onSubmit={handleSend} className="p-3 sm:p-4 border-t border-[#E2E8F0] bg-white flex-shrink-0">
+      <form onSubmit={handleSend} className="relative p-3 sm:p-4 border-t border-[#E2E8F0] bg-white flex-shrink-0">
         {helplineBanner === '14416' && (
           <div role="status" className="max-w-4xl mx-auto mb-2.5 rounded-xl bg-sky-50 border border-sky-200 p-3.5 text-xs text-sky-950 flex flex-wrap items-center justify-between gap-2">
             <span>
@@ -782,28 +1367,189 @@ export default function BlindChatPage() {
             <span>{sendError}</span>
           </div>
         )}
-        <div className="max-w-4xl mx-auto flex items-center gap-2.5">
+
+        {/* Replying-to preview */}
+        {replyingTo && (
+          <div className="max-w-4xl mx-auto mb-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 flex items-center justify-between gap-2 text-xs">
+            <div className="min-w-0 border-l-2 border-[#2563EB] pl-2.5">
+              <span className="font-semibold text-[#0F172A]">
+                Replying to {replyingTo.sender === 'self' ? 'yourself' : chat.codename}
+              </span>
+              <p className="text-[#475569] truncate">{replyingTo.text}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReplyingTo(null)}
+              aria-label="Cancel reply"
+              className="p-1 rounded-full hover:bg-[#E2E8F0] text-[#64748B]"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {/* Live :shortcode autocomplete */}
+        {colonMatch && (
+          <div className="max-w-4xl mx-auto mb-2 rounded-xl bg-white border border-[#E2E8F0] shadow-lg p-1.5 flex flex-wrap gap-1">
+            {colonMatch.items.map((item) => (
+              <button
+                key={item.code}
+                type="button"
+                onClick={() => applyColonShortcut(item.char)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg hover:bg-[#EFF6FF] text-xs text-[#0F172A]"
+              >
+                <span className="text-base leading-none">{item.char}</span>
+                <span className="text-[#64748B] font-mono text-[11px]">:{item.code}:</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Emoji & Kaomoji Picker Popover (only shown when user opens it) */}
+        {showEmojiPicker && (
+          <div className="max-w-4xl mx-auto mb-2.5 rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <input
+                  type="text"
+                  value={emojiSearch}
+                  onChange={(e) => setEmojiSearch(e.target.value)}
+                  placeholder="Search emojis or vibes (e.g. heart, hug, coffee)..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#0F172A]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setInstantEmojiSend((v) => !v)}
+                title={instantEmojiSend ? '1-Tap Send ON' : 'Tap to insert (click to enable 1-tap send)'}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold flex-shrink-0 border transition-colors ${
+                  instantEmojiSend
+                    ? 'bg-[#DBEAFE] border-[#93C5FD] text-[#1D4ED8]'
+                    : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]'
+                }`}
+              >
+                <Zap className="w-3 h-3" aria-hidden="true" />
+                <span>{instantEmojiSend ? '1-Tap Send' : 'Insert'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowEmojiPicker(false)}
+                aria-label="Close emoji picker"
+                className="p-1.5 rounded-full hover:bg-[#F1F5F9] text-[#64748B]"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+            {!emojiSearch.trim() && (
+              <>
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                  {QUICK_SHORTCUT_EMOJIS.map((item) => (
+                    <button
+                      key={item.code}
+                      type="button"
+                      disabled={sending}
+                      title={`${item.label} (:${item.code}:)`}
+                      onClick={() => handleQuickEmojiClick(item.char)}
+                      className="px-2 py-1 rounded-lg bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#E2E8F0] text-base leading-none flex-shrink-0"
+                    >
+                      {item.char}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                  {EMOJI_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setEmojiCategory(cat.id)}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                        emojiCategory === cat.id
+                          ? 'bg-[#0F172A] text-white'
+                          : 'bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A]'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="max-h-44 overflow-y-auto flex flex-wrap gap-1.5">
+              {filteredPickerEmojis.length === 0 ? (
+                <p className="text-xs text-[#64748B] py-4 px-2">No matching emojis found.</p>
+              ) : (
+                filteredPickerEmojis.map((item) => (
+                  <button
+                    key={`${item.code}-${item.char}`}
+                    type="button"
+                    title={`:${item.code}:`}
+                    onClick={() => handleQuickEmojiClick(item.char)}
+                    className={`px-2.5 py-1.5 rounded-lg hover:bg-[#EFF6FF] transition-colors ${
+                      item.char.length > 3 ? 'text-xs font-medium text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0]' : 'text-xl leading-none'
+                    }`}
+                  >
+                    {item.char}
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="max-w-4xl mx-auto flex items-end gap-2">
+          <button
+            type="button"
+            onClick={() => setShowEmojiPicker((v) => !v)}
+            aria-label="Toggle emoji picker"
+            title="All emojis & text vibes"
+            className={`p-2.5 rounded-full border min-w-[44px] min-h-[44px] flex items-center justify-center flex-shrink-0 transition-colors ${
+              showEmojiPicker
+                ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                : 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
+            }`}
+          >
+            <Smile className="w-5 h-5" aria-hidden="true" />
+          </button>
           <label htmlFor="chat-input" className="sr-only">Write a message</label>
-          <input
+          <textarea
+            ref={inputRef}
             id="chat-input"
-            type="text"
+            rows={1}
             value={draft}
             onChange={(e) => {
               setDraft(e.target.value);
               if (sendError) setSendError('');
             }}
-            placeholder="Write a thoughtful reply..."
-            className="flex-1 px-4 py-2.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] min-h-[44px]"
+            onKeyDown={(e) => {
+              if (colonMatch && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) {
+                e.preventDefault();
+                applyColonShortcut(colonMatch.items[0].char);
+                return;
+              }
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSend(e);
+              }
+            }}
+            placeholder="Write a thoughtful reply or type :heart: ..."
+            className="flex-1 px-4 py-2.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-sm text-[#0F172A] placeholder:text-[#94A3B8] min-h-[44px] max-h-28 resize-none"
           />
           <button
             type="submit"
+            disabled={sending || !draft.trim()}
             aria-label="Send message"
-            className="px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-medium text-sm min-w-[44px] min-h-[44px] flex items-center justify-center gap-2 transition-colors"
+            className="px-5 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 text-white font-medium text-sm min-w-[44px] min-h-[44px] flex items-center justify-center gap-2 transition-colors flex-shrink-0"
           >
             <Send className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">Send</span>
           </button>
         </div>
+        {draft.length > 800 && (
+          <p className="max-w-4xl mx-auto mt-1 text-right text-[11px] text-[#64748B]">
+            {draft.length}/1000
+          </p>
+        )}
       </form>
     </div>
   );

@@ -1,4 +1,5 @@
 import { gate } from '../../src/utils/safetyDetector.js';
+import { evaluateLayer1Rules, isAllowListedShortMessage, hasRiskSignal } from '../../shared/chatModerationRules.js';
 import { readServerEnv } from './env.js';
 import { checkRateLimit } from './rateLimit.js';
 
@@ -58,6 +59,23 @@ export function buildAnonymizedHistory(recentMessages, senderUid) {
       speaker: m.senderUid === senderUid ? 'A' : 'B',
       text: String(m.text).slice(0, 220),
     }));
+}
+
+/**
+ * Formats the last 8 messages plus the new message as anonymous A/B turns.
+ * Never includes names, emails, UIDs, or any other user identifier.
+ */
+export function buildAnonymizedConversation(recentMessages, senderUid, newMessageText = '') {
+  const history = buildAnonymizedHistory(recentMessages, senderUid);
+  return [
+    ...history,
+    { speaker: 'A', text: String(newMessageText || '').slice(0, 220) },
+  ];
+}
+
+function parseJsonObject(raw) {
+  const match = String(raw || '').match(/\{[\s\S]*\}/);
+  return JSON.parse(match ? match[0] : raw);
 }
 
 /**
@@ -124,16 +142,85 @@ Return ONLY valid JSON:
 
     const data = await res.json();
     const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const match = raw.match(/\{[\s\S]*\}/);
-    const parsed = JSON.parse(match ? match[0] : raw);
+    const parsed = parseJsonObject(raw);
 
+    // Support both legacy {result,rewrite} and test contract {result,category,gentlerRewrite}.
     const result = ['ok', 'warn', 'block'].includes(parsed?.result) ? parsed.result : 'warn';
-    const rewrite = parsed?.rewrite ? String(parsed.rewrite).trim() : '';
-    return { result, rewrite };
+    const rewrite = (parsed?.rewrite || parsed?.gentlerRewrite || '').toString().trim();
+    const category = (parsed?.category || hint || 'none').toString().trim();
+    return { result, rewrite, gentlerRewrite: rewrite, category };
   } catch (err) {
     clearTimeout(timer);
     console.error('[moderation] Gemini error:', err?.name || err?.message || 'error');
     throw err;
+  }
+}
+
+function normalizeAiDecision(aiResult) {
+  const result = aiResult?.result;
+  const rewrite = (aiResult?.gentlerRewrite || aiResult?.rewrite || '').toString().trim();
+  const category = (aiResult?.category || 'none').toString().trim();
+  if (result === 'block') return { result: 'block', category, gentlerRewrite: rewrite };
+  if (result === 'warn') return { result: 'warn', category, gentlerRewrite: rewrite };
+  return { result: 'send', category: category || 'none', gentlerRewrite: rewrite };
+}
+
+/**
+ * Full 2-layer moderation used by chat send and tests.
+ * - Layer 1: deterministic rules (blocks obvious harm/PII/links/money)
+ * - AI: only for messages not hard-blocked; allow-list skip applies to short safe
+ *   messages in established chats with no warnings.
+ * - Fail-safe: if AI is unavailable and a risk signal is present, hold the message.
+ */
+export async function moderateChatMessage({
+  text,
+  senderUid,
+  recentMessages = [],
+  chatHasWarnings = false,
+  senderHasWarnings = false,
+  adminDb = null,
+}) {
+  const safeText = typeof text === 'string' ? text : '';
+  const history = Array.isArray(recentMessages) ? recentMessages : [];
+  const layer1 = evaluateLayer1Rules(safeText, {
+    recentSenderTexts: history
+      .filter((m) => m && m.senderUid === senderUid && typeof m.text === 'string')
+      .slice(-3)
+      .map((m) => m.text),
+  });
+
+  if (!layer1.ok) {
+    return {
+      result: 'block',
+      source: 'layer1',
+      severe: Boolean(layer1.severe),
+      code: layer1.code,
+      reason: layer1.reason,
+      category: layer1.code || 'blocked',
+    };
+  }
+
+  const established = history.length >= 20;
+  const noWarnings = !chatHasWarnings && !senderHasWarnings;
+  if (isAllowListedShortMessage(safeText) && established && noWarnings) {
+    return { result: 'send', source: 'allowlist', category: 'none', gentlerRewrite: '' };
+  }
+
+  const conversation = buildAnonymizedConversation(history, senderUid, safeText);
+  try {
+    const withinUserLimit = checkRateLimit(`ai-mod:${senderUid}`, USER_AI_LIMIT_PER_MIN, 60_000);
+    const withinBudget = withinUserLimit ? await consumeDailyAiBudget(adminDb) : false;
+    if (!withinUserLimit || !withinBudget) {
+      throw new Error('AI budget or rate limit reached');
+    }
+    const ai = await askAI({ text: safeText, history: conversation.slice(0, -1), hint: layer1.riskSignal ? 'risk_signal' : '' });
+    return { ...normalizeAiDecision(ai), source: 'ai' };
+  } catch {
+    if (layer1.riskSignal || hasRiskSignal(safeText)) {
+      return { result: 'hold', source: 'fallback', category: 'risk_signal', gentlerRewrite: '' };
+    }
+    // No risk signal and AI unavailable: let the message through (Layer 1 already passed).
+    return { result: 'send', source: 'layer1', category: 'none', gentlerRewrite: '' };
   }
 }
 

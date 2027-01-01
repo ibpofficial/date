@@ -10,7 +10,7 @@
     "cap:open": "npx cap open android",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:api": "node --test tests/safety.test.js tests/reveal.api.test.mjs tests/delete-account.api.test.mjs",
+    "test:api": "node --test tests/safety.test.js tests/moderation.test.mjs tests/reveal.api.test.mjs tests/delete-account.api.test.mjs",
     "test:rules": "firebase emulators:exec --only database \"node --test tests/database.rules.test.mjs\""
   },
   "dependencies": {

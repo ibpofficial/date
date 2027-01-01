@@ -117,6 +117,7 @@ export function AppProvider({ children }) {
   const [publicProfiles, setPublicProfiles] = useState([]);
   const [connectionsMap, setConnectionsMap] = useState({});
   const [chatMessagesMap, setChatMessagesMap] = useState({});
+  const [chatMetaMap, setChatMetaMap] = useState({});
   const [revealsMap, setRevealsMap] = useState({});
   const [sparkConsentMap, setSparkConsentMap] = useState({});
   const [blockedIds, setBlockedIds] = useState([]);
@@ -368,6 +369,11 @@ export function AppProvider({ children }) {
         setSparkConsentMap((prev) => ({ ...prev, [pairKey]: snap.val() || {} }));
       });
       unsubs.push(unsubSpark);
+
+      const unsubMeta = onValue(ref(db, `chats/${pairKey}/meta`), (snap) => {
+        setChatMetaMap((prev) => ({ ...prev, [pairKey]: snap.val() || {} }));
+      });
+      unsubs.push(unsubMeta);
     });
 
     return () => {
@@ -588,6 +594,7 @@ export function AppProvider({ children }) {
       setPublicProfiles([]);
       setConnectionsMap({});
       setChatMessagesMap({});
+      setChatMetaMap({});
       setRevealsMap({});
       setSparkConsentMap({});
       setBlockedIds([]);
@@ -852,6 +859,60 @@ export function AppProvider({ children }) {
     return data;
   };
 
+  const reactToMessage = async (pairKey, messageId, reaction) => {
+    if (!user.id || !auth?.currentUser || !pairKey || !messageId) return null;
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch('/api/chat/react', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ pairKey, messageId, reaction }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'Could not update reaction.');
+    }
+    return data;
+  };
+
+  const reportScreenshotAttempt = async (pairKey, source = 'dm') => {
+    if (!user.id || !auth?.currentUser || !pairKey) return null;
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch('/api/chat/screenshot-alert', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ pairKey, source }),
+      });
+      return await res.json().catch(() => null);
+    } catch {
+      return null;
+    }
+  };
+
+  const setDisappearingMessages = async (pairKey, durationMs) => {
+    if (!user.id || !auth?.currentUser || !pairKey) return null;
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch('/api/chat/disappearing', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ pairKey, durationMs }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'Could not update disappearing messages.');
+    }
+    return data;
+  };
+
   const requestImageAccess = async (pairKey) => {
     if (!db || !user.id) return;
     await set(ref(db, `reveals/${pairKey}/requests/${user.id}`), Date.now());
@@ -948,10 +1009,21 @@ export function AppProvider({ children }) {
         const otherUid = conn.fromUid === user.id ? conn.toUid : conn.fromUid;
         if (blockedIds.includes(otherUid)) return null;
         const otherProfile = publicProfiles.find((p) => p.uid === otherUid) || {};
-        const msgs = (chatMessagesMap[pairKey] || []).map((m) => ({
-          ...m,
-          sender: m.senderUid === 'spark' ? 'spark' : m.senderUid === user.id ? 'self' : 'match',
-        }));
+        const nowTs = Date.now();
+        const msgs = (chatMessagesMap[pairKey] || [])
+          .filter((m) => !m.expiresAt || Number(m.expiresAt) > nowTs)
+          .map((m) => ({
+            ...m,
+            sender:
+              m.senderUid === 'system'
+                ? 'system'
+                : m.senderUid === 'spark'
+                  ? 'spark'
+                  : m.senderUid === user.id
+                    ? 'self'
+                    : 'match',
+          }));
+        const meta = chatMetaMap[pairKey] || {};
         const rev = revealsMap[pairKey] || {};
         const otherGrantToMe = rev.grants?.[otherUid] || null;
         const myGrantToOther = rev.grants?.[user.id] || null;
@@ -982,11 +1054,12 @@ export function AppProvider({ children }) {
           },
           userConsentedSpark: Boolean(sparkC[user.id]),
           bothSparkEnabled: Boolean(sparkC[user.id] && sparkC[otherUid]),
+          disappearAfterMs: Number(meta.disappearAfterMs || 0),
           lastActive: otherProfile.lastActive || 'recently',
         };
       })
       .filter(Boolean);
-  }, [connectionsMap, publicProfiles, chatMessagesMap, revealsMap, sparkConsentMap, user.id, blockedIds]);
+  }, [connectionsMap, publicProfiles, chatMessagesMap, chatMetaMap, revealsMap, sparkConsentMap, user.id, blockedIds]);
 
   const pendingIncoming = useMemo(() => {
     return Object.entries(connectionsMap)
@@ -1184,6 +1257,9 @@ export function AppProvider({ children }) {
         unmatchConnection,
         chats,
         sendMessage,
+        reactToMessage,
+        reportScreenshotAttempt,
+        setDisappearingMessages,
         requestImageAccess,
         grantImageAccess,
         revokeImageAccess,

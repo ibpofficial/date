@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export function readServerEnv(key) {
-  if (process.env[key]) return process.env[key];
+  // An explicitly empty process.env value disables .env fallback (used by offline tests).
+  if (Object.prototype.hasOwnProperty.call(process.env, key)) return process.env[key] || '';
   for (const rel of ['.env', 'backend/.env']) {
     try {
       const full = path.resolve(process.cwd(), rel);
