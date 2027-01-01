@@ -510,7 +510,15 @@ export function AppProvider({ children }) {
 
   const updateUser = async (rawUpdates) => {
     // Signed photo URLs expire in 1 hour: persist photo IDs only, everywhere.
-    const updates = rawUpdates?.photos ? { ...rawUpdates, photos: toStoredPhotos(rawUpdates.photos) } : rawUpdates;
+    let updates = rawUpdates?.photos ? { ...rawUpdates, photos: toStoredPhotos(rawUpdates.photos) } : { ...rawUpdates };
+    // Crucial onboarding identity fields are permanent once onboarding is complete
+    if (user.onboardingComplete && !user.isAdmin) {
+      delete updates.name;
+      delete updates.age;
+      delete updates.gender;
+      delete updates.city;
+      delete updates.looks;
+    }
     setUser((prev) => ({ ...prev, ...updates }));
     if (db && auth?.currentUser) {
       try {

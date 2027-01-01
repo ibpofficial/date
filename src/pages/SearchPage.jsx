@@ -1,8 +1,100 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search as SearchIcon, MapPin, Heart } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp, getPairKey } from '../context/AppContext';
+
+const CITY_ALIASES = {
+  bangalore: 'bengaluru',
+  bengaluru: 'bangalore',
+  bombay: 'mumbai',
+  mumbai: 'bombay',
+  calcutta: 'kolkata',
+  kolkata: 'calcutta',
+  gurgaon: 'gurugram',
+  gurugram: 'gurgaon',
+  madras: 'chennai',
+  chennai: 'madras',
+  poona: 'pune',
+  pune: 'poona',
+  dilli: 'delhi',
+  delhi: 'dilli',
+  newdelhi: 'delhi',
+};
+
+function editDistance(a, b) {
+  if (a === b) return 0;
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i += 1) dp[i][0] = i;
+  for (let j = 0; j <= n; j += 1) dp[0][j] = j;
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return dp[m][n];
+}
+
+function scoreProfileMatch(profile, rawQuery) {
+  const q = rawQuery.trim().toLowerCase();
+  if (!q) return 1;
+
+  const city = (profile.city || '').toLowerCase();
+  const name = (profile.codename || '').toLowerCase();
+  const interests = (profile.psychologyProfile?.vibe?.interests || []).join(' ').toLowerCase();
+  const archetype = (profile.psychologyProfile?.archetype || '').toLowerCase();
+  const haystack = [
+    name,
+    city,
+    CITY_ALIASES[city.replace(/\s+/g, '')] || '',
+    profile.bio || '',
+    profile.likesSummary || '',
+    profile.gender || '',
+    profile.lookingFor || '',
+    profile.occupation || '',
+    profile.education || '',
+    interests,
+    archetype,
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  if (haystack.includes(q)) return 100;
+
+  const words = haystack.split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+  const tokens = q.split(/\s+/).filter(Boolean);
+  let totalScore = 0;
+
+  for (const token of tokens) {
+    const expanded = [token, CITY_ALIASES[token]].filter(Boolean);
+    let bestTokenScore = 0;
+
+    for (const t of expanded) {
+      if (haystack.includes(t)) {
+        bestTokenScore = Math.max(bestTokenScore, 60);
+        continue;
+      }
+      const maxDist = t.length <= 3 ? 1 : 2;
+      for (const word of words) {
+        if (Math.abs(word.length - t.length) > maxDist) continue;
+        const dist = editDistance(t, word);
+        if (dist <= maxDist) {
+          bestTokenScore = Math.max(bestTokenScore, 40 - dist * 12);
+        }
+      }
+    }
+
+    if (bestTokenScore === 0) return 0;
+    totalScore += bestTokenScore;
+  }
+
+  return totalScore;
+}
 
 export default function SearchPage() {
   const { user, discoverableProfiles, connectionsMap, likedIds } = useApp();
@@ -11,24 +103,20 @@ export default function SearchPage() {
   const [query, setQuery] = useState(paramQuery);
   const [locationFilter, setLocationFilter] = useState('All');
 
-  // Keep the box in sync when arriving from the mobile top-nav search bar.
   useEffect(() => {
     setQuery(paramQuery);
   }, [paramQuery]);
 
   const locations = ['All', ...Array.from(new Set(discoverableProfiles.map((c) => c.city).filter(Boolean)))];
 
-  const q = query.trim().toLowerCase();
-  const filtered = discoverableProfiles.filter((c) => {
-    const matchesLocation = locationFilter === 'All' || c.city === locationFilter;
-    if (!matchesLocation) return false;
-    if (!q) return true;
-    return (
-      (c.codename || '').toLowerCase().includes(q) ||
-      (c.city || '').toLowerCase().includes(q) ||
-      (c.bio || '').toLowerCase().includes(q)
-    );
-  });
+  const filtered = useMemo(() => {
+    return discoverableProfiles
+      .filter((c) => locationFilter === 'All' || c.city === locationFilter)
+      .map((c) => ({ profile: c, score: scoreProfileMatch(c, query) }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.profile);
+  }, [discoverableProfiles, locationFilter, query]);
 
   return (
     <AppShell>

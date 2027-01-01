@@ -54,6 +54,7 @@ export default function ProfilePage() {
   const [city, setCity] = useState(user.city || '');
   const [pronouns, setPronouns] = useState(user.pronouns || '');
   const [aboutError, setAboutError] = useState('');
+  const [savingAbout, setSavingAbout] = useState(false);
 
   // Always start editing from the latest saved values, never stale mount state.
   const openEditAbout = () => {
@@ -98,8 +99,9 @@ export default function ProfilePage() {
     });
   };
 
-  const handleSaveAbout = (e) => {
+  const handleSaveAbout = async (e) => {
     e.preventDefault();
+    if (savingAbout) return;
     setAboutError('');
     if (
       [bio, likesSummary, city, pronouns, name, occupation, lookDescription, education, languages, describeYourself, perfectDay, lookingForNote].some((f) =>
@@ -110,11 +112,12 @@ export default function ProfilePage() {
       return;
     }
     const ageNum = age.trim() === '' ? null : Number(age);
-    if (ageNum !== null && (!Number.isFinite(ageNum) || ageNum < 18 || ageNum > 99)) {
-      setAboutError('Age must be between 18 and 99.');
+    if (ageNum !== null && (!Number.isFinite(ageNum) || ageNum < 18 || ageNum > 35)) {
+      setAboutError('Age must be between 18 and 35 (same limit as onboarding).');
       return;
     }
-    updateUser({
+    setSavingAbout(true);
+    const saved = await updateUser({
       name: name.trim() || user.name,
       age: ageNum ?? user.age,
       gender,
@@ -140,6 +143,11 @@ export default function ProfilePage() {
       city: city.trim() || user.city,
       pronouns: pronouns.trim(),
     });
+    setSavingAbout(false);
+    if (saved === false) {
+      setAboutError('Could not save your details. Check your connection and try again — nothing was changed.');
+      return;
+    }
     setEditingAbout(false);
   };
 
@@ -226,16 +234,16 @@ export default function ProfilePage() {
             <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] pt-1">Basics</p>
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="p-name" className="block text-xs font-medium text-[#475569] mb-1">Nickname (public)</label>
-                <input id="p-name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Aarav" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+                <label htmlFor="p-name" className="block text-xs font-medium text-[#475569] mb-1">Nickname (Permanent)</label>
+                <input id="p-name" type="text" disabled={user.onboardingComplete && !user.isAdmin} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Aarav" className="w-full px-3 py-2 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-sm text-[#64748B] min-h-[40px] disabled:cursor-not-allowed" />
               </div>
               <div>
-                <label htmlFor="p-age" className="block text-xs font-medium text-[#475569] mb-1">Age (18+)</label>
-                <input id="p-age" type="number" min="18" max="99" value={age} onChange={(e) => setAge(e.target.value)} placeholder="25" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+                <label htmlFor="p-age" className="block text-xs font-medium text-[#475569] mb-1">Age (Permanent)</label>
+                <input id="p-age" type="number" disabled={user.onboardingComplete && !user.isAdmin} min="18" max="35" value={age} onChange={(e) => setAge(e.target.value)} placeholder="25" className="w-full px-3 py-2 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-sm text-[#64748B] min-h-[40px] disabled:cursor-not-allowed" />
               </div>
               <div>
-                <label htmlFor="p-gender" className="block text-xs font-medium text-[#475569] mb-1">Gender</label>
-                <select id="p-gender" value={gender} onChange={(e) => setGender(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                <label htmlFor="p-gender" className="block text-xs font-medium text-[#475569] mb-1">Gender (Permanent)</label>
+                <select id="p-gender" disabled={user.onboardingComplete && !user.isAdmin} value={gender} onChange={(e) => setGender(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-sm text-[#64748B] min-h-[40px] disabled:cursor-not-allowed">
                   <option value="">Select gender</option>
                   <option value="Man">Man</option>
                   <option value="Woman">Woman</option>
@@ -274,8 +282,8 @@ export default function ProfilePage() {
                 <input id="p-languages" type="text" value={languages} onChange={(e) => setLanguages(e.target.value)} placeholder="e.g. Hindi, English, Marathi" className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
               </div>
               <div>
-                <label htmlFor="p-city" className="block text-xs font-medium text-[#475569] mb-1">Approximate City</label>
-                <input id="p-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]" />
+                <label htmlFor="p-city" className="block text-xs font-medium text-[#475569] mb-1">City (Permanent)</label>
+                <input id="p-city" type="text" disabled={user.onboardingComplete && !user.isAdmin} value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-sm text-[#64748B] min-h-[40px] disabled:cursor-not-allowed" />
               </div>
               <div>
                 <label htmlFor="p-pronouns" className="block text-xs font-medium text-[#475569] mb-1">Pronouns</label>
@@ -286,8 +294,8 @@ export default function ProfilePage() {
             <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] pt-1">Appearance</p>
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="p-height" className="block text-xs font-medium text-[#475569] mb-1">Height</label>
-                <select id="p-height" value={height} onChange={(e) => setHeight(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                <label htmlFor="p-height" className="block text-xs font-medium text-[#475569] mb-1">Height (Permanent)</label>
+                <select id="p-height" disabled={user.onboardingComplete && !user.isAdmin} value={height} onChange={(e) => setHeight(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-sm text-[#64748B] min-h-[40px] disabled:cursor-not-allowed">
                   <option value="">Select height</option>
                   <option>5&apos;2&quot; (157 cm)</option>
                   <option>5&apos;5&quot; (165 cm)</option>
@@ -297,8 +305,8 @@ export default function ProfilePage() {
                 </select>
               </div>
               <div>
-                <label htmlFor="p-build" className="block text-xs font-medium text-[#475569] mb-1">Build</label>
-                <select id="p-build" value={build} onChange={(e) => setBuild(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                <label htmlFor="p-build" className="block text-xs font-medium text-[#475569] mb-1">Build (Permanent)</label>
+                <select id="p-build" disabled={user.onboardingComplete && !user.isAdmin} value={build} onChange={(e) => setBuild(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-sm text-[#64748B] min-h-[40px] disabled:cursor-not-allowed">
                   <option value="">Select build</option>
                   <option>Slim</option>
                   <option>Athletic</option>
@@ -349,8 +357,8 @@ export default function ProfilePage() {
               </p>
             )}
             <div className="flex justify-end">
-              <button type="submit" className="px-5 py-2 rounded-lg bg-[#0F172A] text-white text-xs font-semibold min-h-[40px]">
-                Save About Details
+              <button type="submit" disabled={savingAbout} className="px-5 py-2 rounded-lg bg-[#0F172A] text-white text-xs font-semibold min-h-[40px] disabled:opacity-60">
+                {savingAbout ? 'Saving…' : 'Save About Details'}
               </button>
             </div>
           </form>
@@ -544,7 +552,7 @@ export default function ProfilePage() {
 
         <div className="flex items-center gap-2 text-xs text-[#475569] pt-2">
           <Lock className="w-4 h-4 text-[#64748B]" aria-hidden="true" />
-          <span>Question answers are locked after onboarding.</span>
+          <span>About details (name, age, city, height, occupation…) can be edited anytime above. Personality question answers stay locked.</span>
           <ShieldCheck className="w-4 h-4 text-[#166534] ml-2" aria-hidden="true" />
           <span>Email, real name, ID, selfie, emergency contact, and exact location are never public.</span>
         </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Loader2, Smile, Heart } from 'lucide-react';
+import { Loader2, Smile, Heart, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UnblurLogo from '../components/UnblurLogo';
 import AmbientHeartsBg from '../components/AmbientHeartsBg';
@@ -92,6 +92,27 @@ export default function AuthPage() {
               <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
             </motion.span>
             <span>karke to dekho</span>
+          </p>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.16 }}
+          className="space-y-2 px-2"
+        >
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
+              Always Free
+            </span>
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[11px] font-semibold">
+              Non-Profit
+            </span>
+          </div>
+          <p className="text-[13px] font-medium text-[#475569] inline-flex items-center justify-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#1D4ED8] flex-shrink-0" aria-hidden="true" />
+            <span>Privacy and love is our aim</span>
+            <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500 flex-shrink-0" aria-hidden="true" />
           </p>
         </motion.div>
 

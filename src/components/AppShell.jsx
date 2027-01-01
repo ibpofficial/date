@@ -136,48 +136,25 @@ export default function AppShell({ children }) {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            aria-expanded={mobileOpen}
-            className="md:hidden w-10 h-10 grid place-items-center rounded-full text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/25"
-          >
-            {mobileOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
-          </button>
-        </div>
-
-        {/* Mobile search bar (top navbar) */}
-        <form onSubmit={handleNavSearch} role="search" className="md:hidden w-full max-w-6xl mx-auto px-4 pb-3">
-          <div className="relative">
-            <Search className="w-[18px] h-[18px] text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-            <label htmlFor="mobile-nav-search" className="sr-only">Search profiles</label>
-            <input
-              id="mobile-nav-search"
-              type="search"
-              value={navSearch}
-              onChange={(e) => setNavSearch(e.target.value)}
-              placeholder="Search name, city, or bio…"
-              className="w-full h-11 rounded-full bg-slate-100 border border-transparent focus:border-slate-300 focus:bg-white outline-none pl-11 pr-[104px] text-sm text-slate-900 placeholder:text-slate-400 transition-colors"
-            />
-            {navSearch && (
-              <button
-                type="button"
-                onClick={() => setNavSearch('')}
-                aria-label="Clear search"
-                className="absolute right-[88px] top-1/2 -translate-y-1/2 w-7 h-7 grid place-items-center rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 transition-colors"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
-            )}
-            <button
-              type="submit"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-3.5 rounded-full bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#1E293B] active:bg-black transition-colors"
+          <div className="md:hidden flex items-center gap-1">
+            <Link
+              to="/search"
+              aria-label="Search"
+              className="w-10 h-10 grid place-items-center rounded-full text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/25"
             >
-              Search
+              <Search className="w-5 h-5" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileOpen}
+              className="w-10 h-10 grid place-items-center rounded-full text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/25"
+            >
+              {mobileOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
             </button>
           </div>
-        </form>
+        </div>
 
         {mobileOpen && (
           <nav aria-label="Mobile menu" className="md:hidden border-t border-slate-200/80 bg-white/95 backdrop-blur-md px-3 py-2 space-y-0.5">
@@ -243,8 +220,8 @@ export default function AppShell({ children }) {
         aria-label="Mobile bottom navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-200/80 bg-white/90 backdrop-blur-md px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(15,23,42,0.06)]"
       >
-        <div className="grid grid-cols-5 gap-1">
-          {PRIMARY_NAV.map(({ to, label, icon: Icon }) => {
+        <div className="grid grid-cols-4 gap-1">
+          {PRIMARY_NAV.filter((item) => item.to !== '/search').map(({ to, label, icon: Icon }) => {
             const active =
               pathname === to ||
               (to === '/dms' && pathname.startsWith('/chat'));

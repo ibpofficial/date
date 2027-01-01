@@ -5,14 +5,14 @@
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
         ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
-        ".validate": "!newData.hasChild('age') || newData.child('age').val() === '' || (newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35)"
+        ".validate": "(!newData.hasChild('age') || newData.child('age').val() === '' || (newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35)) && (!data.exists() || data.child('onboardingComplete').val() !== true || auth.token.email === '25tec2cs089@vgu.ac.in' || (newData.child('name').val() === data.child('name').val() && newData.child('age').val() === data.child('age').val() && newData.child('gender').val() === data.child('gender').val() && newData.child('city').val() === data.child('city').val() && newData.child('looks').child('height').val() === data.child('looks').child('height').val() && newData.child('looks').child('build').val() === data.child('looks').child('build').val() && newData.child('looks').child('style').val() === data.child('looks').child('style').val()))"
       }
     },
     "publicProfiles": {
       ".read": "auth != null",
       "$uid": {
         ".write": "auth != null && (auth.uid === $uid || auth.token.email === '25tec2cs089@vgu.ac.in')",
-        ".validate": "newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35"
+        ".validate": "newData.child('age').isNumber() && newData.child('age').val() >= 18 && newData.child('age').val() <= 35 && (!data.exists() || auth.token.email === '25tec2cs089@vgu.ac.in' || (newData.child('codename').val() === data.child('codename').val() && newData.child('age').val() === data.child('age').val() && newData.child('gender').val() === data.child('gender').val() && newData.child('city').val() === data.child('city').val()))"
       }
     },
     "blurredPhotos": {

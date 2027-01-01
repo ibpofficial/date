@@ -45,6 +45,7 @@ export default function SettingsPage() {
   const navigate = useNavigate();
 
   const [name, setName] = useState(user.name || '');
+  const [myAge, setMyAge] = useState(user.age ? String(user.age) : '');
   const [city, setCity] = useState(user.city || '');
   const [pronouns, setPronouns] = useState(user.pronouns || '');
   const [bio, setBio] = useState(user.bio || '');
@@ -66,6 +67,7 @@ export default function SettingsPage() {
   const [verifiedOnly, setVerifiedOnly] = useState(true);
   const [notifications, setNotifications] = useState(user.notifications);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteText, setDeleteText] = useState('');
@@ -77,6 +79,11 @@ export default function SettingsPage() {
     setSaveError('');
     if ([name, city, pronouns, bio].some((field) => containsTenDigitNumber(field))) {
       setSaveError('Sharing a 10-digit mobile number is not permitted. Sharing your phone number with unknown users is not safe.');
+      return;
+    }
+    const myAgeNum = myAge.trim() === '' ? null : Number(myAge);
+    if (myAgeNum !== null && (!Number.isFinite(myAgeNum) || myAgeNum < 18 || myAgeNum > 35)) {
+      setSaveError('Your age must be between 18 and 35 (same limit as onboarding).');
       return;
     }
     const min = Number(minAge);
@@ -102,8 +109,10 @@ export default function SettingsPage() {
         // Proceed with clamped bounds
       }
     }
-    await updateUser({
+    setSaving(true);
+    const savedOk = await updateUser({
       name: name.trim() || user.name,
+      age: myAgeNum ?? user.age,
       city: city.trim() || user.city,
       pronouns: pronouns.trim(),
       bio,
@@ -126,6 +135,11 @@ export default function SettingsPage() {
       },
       notifications,
     });
+    setSaving(false);
+    if (savedOk === false) {
+      setSaveError('Could not save changes. Check your connection and try again.');
+      return;
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
@@ -199,8 +213,17 @@ export default function SettingsPage() {
 
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="set-name" className="block text-sm font-medium mb-1">Nickname (Public)</label>
-                <input id="set-name" type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
+                <label htmlFor="set-name" className="block text-sm font-medium mb-1">
+                  Nickname (Permanent)
+                </label>
+                <input
+                  id="set-name"
+                  type="text"
+                  disabled={user.onboardingComplete && !user.isAdmin}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] min-h-[44px] disabled:cursor-not-allowed"
+                />
               </div>
               <div>
                 <label htmlFor="set-email" className="block text-sm font-medium mb-1">Google Account (Private)</label>
@@ -208,14 +231,37 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid sm:grid-cols-3 gap-4">
               <div>
-                <label htmlFor="set-city" className="block text-sm font-medium mb-1">Approximate City</label>
-                <input id="set-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
+                <label htmlFor="set-age" className="block text-sm font-medium mb-1">Age (Permanent)</label>
+                <input id="set-age" type="text" disabled value={user.age || '—'} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] min-h-[44px]" />
+              </div>
+              <div>
+                <label htmlFor="set-city" className="block text-sm font-medium mb-1">City (Permanent)</label>
+                <input
+                  id="set-city"
+                  type="text"
+                  disabled={user.onboardingComplete && !user.isAdmin}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#F1F5F9] border border-[#E2E8F0] text-[#64748B] min-h-[44px] disabled:cursor-not-allowed"
+                />
               </div>
               <div>
                 <label htmlFor="set-pronouns" className="block text-sm font-medium mb-1">Pronouns</label>
                 <input id="set-pronouns" type="text" value={pronouns} onChange={(e) => setPronouns(e.target.value)} className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="set-my-age" className="block text-sm font-medium mb-1">My Age (18–35)</label>
+                <input id="set-my-age" type="number" min="18" max="35" value={myAge} onChange={(e) => setMyAge(e.target.value)} placeholder="25" className="w-full px-3.5 py-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] min-h-[44px]" />
+              </div>
+              <div className="flex items-end pb-1">
+                <Link to="/profile?edit=about" className="text-sm font-semibold text-[#1D4ED8] hover:underline min-h-[44px] inline-flex items-center">
+                  Edit all About details on your Profile →
+                </Link>
               </div>
             </div>
 
@@ -480,9 +526,11 @@ export default function SettingsPage() {
               )}
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-medium text-sm min-h-[44px] transition-colors"
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] text-white font-medium text-sm min-h-[44px] transition-colors disabled:opacity-60"
               >
-                Save Changes
+                {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                <span>{saving ? 'Saving…' : 'Save Changes'}</span>
               </button>
             </div>
           </div>
