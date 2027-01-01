@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Smile, Heart } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UnblurLogo from '../components/UnblurLogo';
 import AmbientHeartsBg from '../components/AmbientHeartsBg';
 
 export default function AuthPage() {
+  const [authMode, setAuthMode] = useState('login');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { user, isAuthenticated, authLoading, signInWithGoogle, adminSkip } = useApp();
@@ -22,9 +23,18 @@ export default function AuthPage() {
     }
     setLoading(true);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(authMode);
     } catch (err) {
-      setError(err?.message || 'Google sign-in failed. Please try again.');
+      const code = err?.code || '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setError('Sign-in popup was closed. Please try again.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setError('This domain is not authorized in Firebase Console → Authentication → Settings → Authorized domains.');
+      } else if (code === 'auth/network-request-failed') {
+        setError('Network error. Check your connection and try again.');
+      } else {
+        setError(err?.message || 'Google sign-in failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -61,9 +71,28 @@ export default function AuthPage() {
       >
         <UnblurLogo size={40} />
 
-        <p className="text-sm font-medium text-[#475569] leading-snug">
-          20&apos;s mai 90&apos;s walla pyaar, smile — karke to dekho.
-        </p>
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.4 }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#E2E8F0] shadow-xs"
+        >
+          <span className="font-display text-base font-semibold bg-gradient-to-r from-[#0F172A] via-[#E11D48] to-[#2563EB] bg-clip-text text-transparent">
+            20&apos;s mai 90&apos;s walla pyaar
+          </span>
+          <motion.span
+            animate={{ rotate: [0, 10, -10, 0], scale: [1, 1.15, 1] }}
+            transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+            className="inline-flex items-center gap-0.5 text-rose-500"
+            aria-hidden="true"
+          >
+            <Smile className="w-4 h-4 text-amber-500" />
+            <Heart className="w-3.5 h-3.5 fill-rose-500" />
+          </motion.span>
+          <span className="font-display text-sm font-medium text-[#475569]">
+            karke to dekho
+          </span>
+        </motion.div>
 
         {isInAppBrowser && (
           <p role="alert" className="w-full text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
@@ -77,6 +106,37 @@ export default function AuthPage() {
           </p>
         )}
 
+        <div className="w-full p-1 rounded-full bg-white border border-[#E2E8F0] grid grid-cols-2 shadow-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setAuthMode('login');
+              setError('');
+            }}
+            className={`py-2 rounded-full text-xs font-semibold transition-all ${
+              authMode === 'login'
+                ? 'bg-[#0F172A] text-white shadow-xs'
+                : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            Log in
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthMode('signup');
+              setError('');
+            }}
+            className={`py-2 rounded-full text-xs font-semibold transition-all ${
+              authMode === 'signup'
+                ? 'bg-[#0F172A] text-white shadow-xs'
+                : 'text-[#64748B] hover:text-[#0F172A]'
+            }`}
+          >
+            Sign up
+          </button>
+        </div>
+
         <motion.button
           type="button"
           whileTap={{ scale: 0.98 }}
@@ -87,7 +147,7 @@ export default function AuthPage() {
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              <span>Signing in...</span>
+              <span>{authMode === 'signup' ? 'Creating account...' : 'Logging in...'}</span>
             </>
           ) : (
             <>
@@ -99,7 +159,7 @@ export default function AuthPage() {
                   <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.7-2.87c-1.08.72-2.45 1.16-4.23 1.16-3.34 0-6.18-1.86-7.05-4.45l-3.66 2.84C3.26 21.31 7.31 24 12 24z" />
                 </svg>
               </span>
-              <span>Continue with Google</span>
+              <span>{authMode === 'signup' ? 'Sign up with Google' : 'Log in with Google'}</span>
             </>
           )}
         </motion.button>

@@ -276,17 +276,22 @@ def reveal_photo(
 
 def _call_gemini(prompt_text: str) -> str:
     api_key = os.environ.get("GEMINI_API_KEY", "")
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     if not api_key:
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY is not configured on server.")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     payload = json.dumps({
         "contents": [{"parts": [{"text": prompt_text}]}],
-        "generationConfig": {"temperature": 0.85, "maxOutputTokens": 280},
+        "generationConfig": {"temperature": 0.65, "maxOutputTokens": 240},
     }).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-        return data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data.get("candidates", [{}])[0].get("content", {}).get("parts", [{}])[0].get("text", "")
+    except Exception as exc:
+        print(f"[Gemini Error] model={model}: {exc}")
+        raise HTTPException(status_code=502, detail="AI service error.")
 
 
 class QuestionRequest(BaseModel):

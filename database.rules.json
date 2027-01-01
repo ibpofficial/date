@@ -30,6 +30,12 @@
         ".write": "auth != null && $pairKey.contains(auth.uid)"
       }
     },
+    "userConnections": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null"
+      }
+    },
     "chats": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid) && root.child('connections').child($pairKey).child('status').val() === 'accepted'",
@@ -37,6 +43,12 @@
       }
     },
     "reveals": {
+      "$pairKey": {
+        ".read": "auth != null && $pairKey.contains(auth.uid)",
+        ".write": "auth != null && $pairKey.contains(auth.uid)"
+      }
+    },
+    "sparkConsent": {
       "$pairKey": {
         ".read": "auth != null && $pairKey.contains(auth.uid)",
         ".write": "auth != null && $pairKey.contains(auth.uid)"

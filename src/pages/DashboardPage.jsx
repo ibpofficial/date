@@ -8,9 +8,10 @@ import { useApp } from '../context/AppContext';
 import { DAILY_QUESTION, SPARK_PROMPTS } from '../data/demoData';
 
 export default function DashboardPage() {
-  const { user, discoverableProfiles } = useApp();
+  const { user, publicProfiles, discoverableProfiles, dbError } = useApp();
   const [dailyAnswer, setDailyAnswer] = useState('');
   const [sparkIdx, setSparkIdx] = useState(0);
+  const otherProfilesCount = publicProfiles.filter((p) => p.uid !== user.id).length;
 
   return (
     <AppShell>
@@ -60,6 +61,12 @@ export default function DashboardPage() {
             </span>
           </div>
 
+          {dbError && (
+            <div role="alert" className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+              Firebase database error: {dbError}
+            </div>
+          )}
+
           {discoverableProfiles.length === 0 ? (
             <div className="card-elevated rounded-xl p-10 text-center space-y-3">
               <Users className="w-8 h-8 text-[#64748B] mx-auto" aria-hidden="true" />
@@ -67,9 +74,21 @@ export default function DashboardPage() {
                 No matching profiles yet
               </h3>
               <p className="text-sm text-[#475569] max-w-md mx-auto">
-                When other members matching your preferences finish onboarding, they will appear here live.
+                {user.id === 'user-self'
+                  ? 'You are in Admin Preview mode without a Google sign-in. Sign in with a Google account to see live profiles from Firebase.'
+                  : otherProfilesCount > 0
+                    ? `${otherProfilesCount} member(s) are on unblur, but none match your current gender or age range preferences.`
+                    : 'Your profile is saved, and you are the only member here so far. Sign in with a second Google account to test matching and live discovery.'}
               </p>
-              <div className="pt-2">
+              <div className="pt-2 flex items-center justify-center gap-3">
+                {otherProfilesCount > 0 && (
+                  <Link
+                    to="/settings"
+                    className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0F172A] text-sm font-medium min-h-[44px]"
+                  >
+                    Adjust Preferences
+                  </Link>
+                )}
                 <Link
                   to="/explore"
                   className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium min-h-[44px]"

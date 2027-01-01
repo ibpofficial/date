@@ -1,26 +1,68 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Lock, ShieldAlert, Send, Unlock, Sparkles, UserMinus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { suggestSharedIcebreaker } from '../services/geminiService';
+import { getSparkSuggestions } from '../services/geminiService';
+import {
+  detectChatSituation,
+  extractVisibleProfileChunks,
+  findSharedHighlights,
+} from '../utils/sparkRag';
 
 const SPARK_TOPIC_OPTIONS = [
   'Faith & Life Purpose',
   'Travel & Adventure',
   'Childhood & Dreams',
   'Music & Late-Night Talks',
-  'Random Surprise',
 ];
 
 export default function BlindChatPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user, chats, sendMessage, addSparkMessage, unmatchConnection } = useApp();
+  const { user, chats, sendMessage, setSparkConsent, unmatchConnection } = useApp();
   const [draft, setDraft] = useState('');
-  const [showSparkOptions, setShowSparkOptions] = useState(false);
+  const [showTopicPicker, setShowTopicPicker] = useState(false);
+  const [sparkChips, setSparkChips] = useState([]);
   const [sparkLoading, setSparkLoading] = useState(false);
 
   const chat = chats.find((c) => c.id === id);
+
+  // Proactive Spark: runs ONLY when both people opted in, and only for new_chat / stalled / short_replies
+  useEffect(() => {
+    if (!chat?.bothSparkEnabled) {
+      setSparkChips([]);
+      return;
+    }
+
+    const situation = detectChatSituation(chat.messages);
+    if (situation === 'active' && chat.messages.length > 0) {
+      return;
+    }
+
+    let cancelled = false;
+    const lastMsgId = chat.messages[chat.messages.length - 1]?.id || 'empty';
+    const cacheKey = `${chat.pairKey}:${situation}:${lastMsgId}`;
+    const sharedHighlights = findSharedHighlights(user, chat.otherProfile);
+    const visibleContext = extractVisibleProfileChunks(chat.otherProfile).join(' | ');
+
+    setSparkLoading(true);
+    getSparkSuggestions({
+      cacheKey,
+      sharedHighlights,
+      visibleContext,
+      recentMessages: chat.messages,
+      situation,
+    }).then((chips) => {
+      if (!cancelled) {
+        setSparkChips(chips);
+        setSparkLoading(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [chat?.bothSparkEnabled, chat?.pairKey, chat?.messages?.length, chat?.otherProfile, user]);
 
   if (!chat) {
     return (
@@ -41,17 +83,21 @@ export default function BlindChatPage() {
     await sendMessage(chat.pairKey, text);
   };
 
-  const handlePickSparkTopic = async (topic) => {
-    if (sparkLoading) return;
+  const handlePickTopic = async (topic) => {
+    if (!chat.bothSparkEnabled || sparkLoading) return;
+    setShowTopicPicker(false);
     setSparkLoading(true);
-    setShowSparkOptions(false);
-    const suggestion = await suggestSharedIcebreaker({
-      personAName: (user.name || 'Friend').split(' ')[0],
-      personBName: chat.codename,
-      sharedInterests: chat.sharedInterests,
+    const sharedHighlights = findSharedHighlights(user, chat.otherProfile);
+    const visibleContext = extractVisibleProfileChunks(chat.otherProfile).join(' | ');
+    const chips = await getSparkSuggestions({
+      cacheKey: `${chat.pairKey}:topic:${topic}`,
+      sharedHighlights,
+      visibleContext,
+      recentMessages: chat.messages,
+      situation: 'topic',
       topic,
     });
-    await addSparkMessage(chat.pairKey, suggestion);
+    setSparkChips(chips);
     setSparkLoading(false);
   };
 
@@ -79,16 +125,33 @@ export default function BlindChatPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-1.5 flex-shrink-0">
           <button
             type="button"
-            disabled={sparkLoading}
-            onClick={() => setShowSparkOptions((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#1D4ED8] text-xs font-semibold min-h-[40px] disabled:opacity-50"
+            onClick={() => setSparkConsent(chat.pairKey, !chat.userConsentedSpark)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold min-h-[40px] transition-colors ${
+              chat.bothSparkEnabled
+                ? 'bg-[#DBEAFE] text-[#1D4ED8]'
+                : chat.userConsentedSpark
+                ? 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
+                : 'bg-[#F1F5F9] text-[#475569]'
+            }`}
           >
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">{sparkLoading ? 'Thinking...' : 'Spark Topic'}</span>
+            <span className="hidden sm:inline">
+              {chat.bothSparkEnabled ? 'Spark On' : chat.userConsentedSpark ? 'Spark Waiting' : 'Spark Off'}
+            </span>
           </button>
+
+          {chat.bothSparkEnabled && (
+            <button
+              type="button"
+              onClick={() => setShowTopicPicker((v) => !v)}
+              className="px-3 py-2 rounded-full border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-medium text-[#0F172A] min-h-[40px]"
+            >
+              Topics
+            </button>
+          )}
 
           <Link
             to={`/reveal/${chat.id}`}
@@ -125,22 +188,10 @@ export default function BlindChatPage() {
         <div className="max-w-4xl mx-auto space-y-4">
           {chat.messages.length === 0 && (
             <p className="text-center text-sm text-[#64748B] py-12">
-              Say hello or tap <strong>Spark Topic</strong> to break the ice.
+              Say hello, or both turn on <strong>Spark</strong> for personal conversation starters.
             </p>
           )}
           {chat.messages.map((msg) => {
-            if (msg.sender === 'spark') {
-              return (
-                <div key={msg.id} className="my-2 mx-auto max-w-xl bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl p-4 text-center space-y-1">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Spark Shared Topic (Visible to both)</span>
-                  </div>
-                  <p className="text-sm text-[#0F172A] font-medium leading-relaxed">{msg.text}</p>
-                </div>
-              );
-            }
-
             const isSelf = msg.sender === 'self';
             return (
               <div key={msg.id} className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
@@ -160,22 +211,47 @@ export default function BlindChatPage() {
         </div>
       </div>
 
-      {showSparkOptions && (
-        <div className="px-4 sm:px-6 py-3 bg-[#EFF6FF] border-t border-[#BFDBFE] flex-shrink-0">
-          <div className="max-w-4xl mx-auto space-y-2">
-            <p className="text-xs font-semibold text-[#1D4ED8]">Pick a topic for Spark to suggest to both of you:</p>
-            <div className="flex flex-wrap gap-2">
-              {SPARK_TOPIC_OPTIONS.map((topic) => (
-                <button
-                  key={topic}
-                  type="button"
-                  onClick={() => handlePickSparkTopic(topic)}
-                  className="px-3 py-1.5 rounded-full bg-white border border-[#BFDBFE] hover:border-[#1D4ED8] text-xs font-medium text-[#0F172A]"
-                >
-                  {topic}
-                </button>
-              ))}
+      {/* Topic Picker */}
+      {showTopicPicker && chat.bothSparkEnabled && (
+        <div className="px-4 sm:px-6 py-2.5 bg-[#EFF6FF] border-t border-[#BFDBFE] flex-shrink-0">
+          <div className="max-w-4xl mx-auto flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-[#1D4ED8]">Choose a topic:</span>
+            {SPARK_TOPIC_OPTIONS.map((topic) => (
+              <button
+                key={topic}
+                type="button"
+                onClick={() => handlePickTopic(topic)}
+                className="px-3 py-1 rounded-full bg-white border border-[#BFDBFE] hover:border-[#1D4ED8] text-xs font-medium text-[#0F172A]"
+              >
+                {topic}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Private Tappable Spark Chips (fills input box, never sends automatically) */}
+      {chat.bothSparkEnabled && (sparkLoading || sparkChips.length > 0) && (
+        <div className="px-4 sm:px-6 py-2.5 bg-white border-t border-[#E2E8F0] flex-shrink-0">
+          <div className="max-w-4xl mx-auto space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#1D4ED8]">
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              <span>{sparkLoading ? 'Spark is finding personal ideas...' : 'Private suggestions (tap to fill message):'}</span>
             </div>
+            {!sparkLoading && (
+              <div className="flex flex-wrap gap-2">
+                {sparkChips.map((chip, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setDraft(chip)}
+                    className="text-left px-3 py-1.5 rounded-full bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#E2E8F0] hover:border-[#BFDBFE] text-xs text-[#0F172A] transition-colors"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

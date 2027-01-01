@@ -1,6 +1,8 @@
 import { auth } from '../firebase';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+const memoryCache = new Map();
+let inFlightController = null;
 
 async function getAuthHeaders() {
   const headers = { 'Content-Type': 'application/json' };
@@ -12,13 +14,17 @@ async function getAuthHeaders() {
 }
 
 export async function generateUniqueSituationalQuestion(category = 'emotional_intelligence') {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 5000);
   try {
     const headers = await getAuthHeaders();
     const res = await fetch(`${API_BASE}/api/ai/question`, {
       method: 'POST',
       headers,
+      signal: controller.signal,
       body: JSON.stringify({ category }),
     });
+    clearTimeout(timeoutId);
     if (!res.ok) throw new Error(`Backend error: ${res.status}`);
     const parsed = await res.json();
     if (parsed.question && Array.isArray(parsed.options) && parsed.options.length >= 3) {
@@ -26,6 +32,7 @@ export async function generateUniqueSituationalQuestion(category = 'emotional_in
     }
     throw new Error('Invalid shape');
   } catch {
+    clearTimeout(timeoutId);
     return {
       question: 'You and your partner both had an exhausting week and disagree on whether to go out or stay in. What happens?',
       options: [
@@ -39,21 +46,73 @@ export async function generateUniqueSituationalQuestion(category = 'emotional_in
 }
 
 /**
- * Requests ONE shared conversation starter from the backend proxy (Gemini key stays strictly on server).
+ * Fetches 3 private, grounded suggestion chips with caching, 1-at-a-time lock, and 5s timeout.
  */
-export async function suggestSharedIcebreaker({ personAName, personBName, sharedInterests = [], topic = 'Life & Values' }) {
+export async function getSparkSuggestions({
+  cacheKey,
+  sharedHighlights = [],
+  visibleContext = '',
+  recentMessages = [],
+  situation = 'new_chat',
+  topic = '',
+}) {
+  if (memoryCache.has(cacheKey)) {
+    return memoryCache.get(cacheKey);
+  }
+  try {
+    const stored = sessionStorage.getItem(`spark:${cacheKey}`);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      memoryCache.set(cacheKey, parsed);
+      return parsed;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  if (inFlightController) {
+    inFlightController.abort();
+  }
+  inFlightController = new AbortController();
+  const timeoutId = setTimeout(() => inFlightController?.abort(), 5000);
+
   try {
     const headers = await getAuthHeaders();
     const res = await fetch(`${API_BASE}/api/ai/icebreaker`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ personAName, personBName, sharedInterests, topic }),
+      signal: inFlightController.signal,
+      body: JSON.stringify({
+        sharedHighlights,
+        visibleContext,
+        recentMessages: recentMessages.slice(-10),
+        situation,
+        topic,
+      }),
     });
+    clearTimeout(timeoutId);
     if (!res.ok) throw new Error(`Backend error: ${res.status}`);
     const data = await res.json();
-    if (data.suggestion?.trim()) return data.suggestion.trim();
-    throw new Error('Empty response');
+    const chips = Array.isArray(data.suggestions) ? data.suggestions.slice(0, 3) : [];
+    if (chips.length > 0) {
+      memoryCache.set(cacheKey, chips);
+      try {
+        sessionStorage.setItem(`spark:${cacheKey}`, JSON.stringify(chips));
+      } catch {
+        // Ignore
+      }
+      return chips;
+    }
+    throw new Error('No suggestions');
   } catch {
-    return `Let's talk about ${topic}: ${personAName}, what is one honest thought or story you would share with ${personBName} about this?`;
+    clearTimeout(timeoutId);
+    const first = sharedHighlights[0] || 'your weekend rhythm';
+    return [
+      `I saw "${first}" on your profile — what is the story behind that?`,
+      'What kind of small moment always makes your week better?',
+      'Would you rather trade travel stories or play 20 questions?',
+    ];
+  } finally {
+    inFlightController = null;
   }
 }
