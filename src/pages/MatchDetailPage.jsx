@@ -429,42 +429,51 @@ export default function MatchDetailPage() {
                   </div>
                 )}
 
-                {[
-                  ...(profile.interestedIn && isPresent(sections.about.interestedIn)
-                    ? [{ label: 'Interested In', value: sections.about.interestedIn }]
-                    : []),
-                  ...(isPresent(sections.about.lookingFor)
-                    ? [{ label: 'Looking For', value: sections.about.lookingFor }]
-                    : []),
-                  ...(isPresent(sections.about.education)
-                    ? [{ label: 'Education', value: sections.about.education }]
-                    : []),
-                  ...(isPresent(sections.about.languages)
-                    ? [{ label: 'Languages', value: sections.about.languages }]
-                    : []),
-                ].length > 0 && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {[
-                      ...(profile.interestedIn && isPresent(sections.about.interestedIn)
-                        ? [{ label: 'Interested In', value: sections.about.interestedIn }]
-                        : []),
-                      ...(isPresent(sections.about.lookingFor)
-                        ? [{ label: 'Looking For', value: sections.about.lookingFor }]
-                        : []),
-                      ...(isPresent(sections.about.education)
-                        ? [{ label: 'Education', value: sections.about.education }]
-                        : []),
-                      ...(isPresent(sections.about.languages)
-                        ? [{ label: 'Languages', value: sections.about.languages }]
-                        : []),
-                    ].map((item) => (
-                      <div key={item.label} className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-                        <p className="text-xs text-[#64748B]">{item.label}</p>
-                        <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{item.value}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {(() => {
+                  const aboutDetails = [
+                    ...(profile.interestedIn && isPresent(sections.about.interestedIn)
+                      ? [{ label: '💕 Interested In', value: sections.about.interestedIn }]
+                      : []),
+                    ...(isPresent(sections.about.lookingFor)
+                      ? [{ label: '🎯 Looking For', value: sections.about.lookingFor }]
+                      : []),
+                    ...(isPresent(sections.about.religion)
+                      ? [{ label: '🙏 Religion', value: sections.about.religion }]
+                      : []),
+                    ...(isPresent(sections.about.pets)
+                      ? [{ label: '🐾 Pets', value: sections.about.pets }]
+                      : []),
+                    ...(isPresent(sections.about.gym)
+                      ? [{ label: '💪 Gym & Fitness', value: sections.about.gym }]
+                      : []),
+                    ...(isPresent(sections.about.introvertExtrovert)
+                      ? [{ label: '⚡ Social Energy', value: sections.about.introvertExtrovert }]
+                      : []),
+                    ...(isPresent(sections.about.diet)
+                      ? [{ label: '🥗 Diet', value: sections.about.diet }]
+                      : []),
+                    ...(isPresent(sections.about.sleepSchedule)
+                      ? [{ label: '🌙 Sleep Rhythm', value: sections.about.sleepSchedule }]
+                      : []),
+                    ...(isPresent(sections.about.education)
+                      ? [{ label: '🎓 Education', value: sections.about.education }]
+                      : []),
+                    ...(isPresent(sections.about.languages)
+                      ? [{ label: '🗣️ Languages', value: sections.about.languages }]
+                      : []),
+                  ];
+                  if (aboutDetails.length === 0) return null;
+                  return (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                      {aboutDetails.map((item) => (
+                        <div key={item.label} className="bg-white border border-[#E2E8F0] rounded-xl p-4 hover:border-slate-300 transition-colors">
+                          <p className="text-xs text-[#64748B]">{item.label}</p>
+                          <p className="text-sm font-semibold text-[#0F172A] mt-0.5">{item.value}</p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </section>
             )}
 

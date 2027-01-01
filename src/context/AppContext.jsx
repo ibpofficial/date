@@ -83,6 +83,12 @@ function buildPublicProfilePayload(source, uid) {
     bio: hidden.about ? '' : (source.bio || ''),
     education: hidden.about ? '' : (source.education || ''),
     languages: hidden.about ? '' : (source.languages || ''),
+    religion: hidden.about ? '' : (source.religion || ''),
+    pets: hidden.about ? '' : (source.pets || ''),
+    gym: hidden.about ? '' : (source.gym || ''),
+    introvertExtrovert: hidden.about ? '' : (source.introvertExtrovert || ''),
+    diet: hidden.about ? '' : (source.diet || ''),
+    sleepSchedule: hidden.about ? '' : (source.sleepSchedule || ''),
     describeYourself: hidden.about ? '' : (source.describeYourself || ''),
     perfectDay: hidden.about ? '' : (source.perfectDay || ''),
     lookingForNote: hidden.about ? '' : (source.lookingForNote || ''),
@@ -632,6 +638,12 @@ export function AppProvider({ children }) {
           updates.occupation !== undefined ||
           updates.education !== undefined ||
           updates.languages !== undefined ||
+          updates.religion !== undefined ||
+          updates.pets !== undefined ||
+          updates.gym !== undefined ||
+          updates.introvertExtrovert !== undefined ||
+          updates.diet !== undefined ||
+          updates.sleepSchedule !== undefined ||
           updates.describeYourself !== undefined ||
           updates.perfectDay !== undefined ||
           updates.lookingForNote !== undefined ||

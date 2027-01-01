@@ -46,6 +46,12 @@ export default function ProfilePage() {
   const [lookDescription, setLookDescription] = useState(user.looks?.lookDescription || '');
   const [education, setEducation] = useState(user.education || '');
   const [languages, setLanguages] = useState(user.languages || '');
+  const [religion, setReligion] = useState(user.religion || '');
+  const [pets, setPets] = useState(user.pets || '');
+  const [gym, setGym] = useState(user.gym || '');
+  const [introvertExtrovert, setIntrovertExtrovert] = useState(user.introvertExtrovert || '');
+  const [diet, setDiet] = useState(user.diet || '');
+  const [sleepSchedule, setSleepSchedule] = useState(user.sleepSchedule || '');
   const [describeYourself, setDescribeYourself] = useState(user.describeYourself || '');
   const [perfectDay, setPerfectDay] = useState(user.perfectDay || '');
   const [lookingForNote, setLookingForNote] = useState(user.lookingForNote || '');
@@ -70,6 +76,12 @@ export default function ProfilePage() {
     setLookDescription(user.looks?.lookDescription || '');
     setEducation(user.education || '');
     setLanguages(user.languages || '');
+    setReligion(user.religion || '');
+    setPets(user.pets || '');
+    setGym(user.gym || '');
+    setIntrovertExtrovert(user.introvertExtrovert || '');
+    setDiet(user.diet || '');
+    setSleepSchedule(user.sleepSchedule || '');
     setDescribeYourself(user.describeYourself || '');
     setPerfectDay(user.perfectDay || '');
     setLookingForNote(user.lookingForNote || '');
@@ -125,6 +137,12 @@ export default function ProfilePage() {
       occupation: occupation.trim(),
       education: education.trim(),
       languages: languages.trim(),
+      religion: religion.trim(),
+      pets: pets.trim(),
+      gym: gym.trim(),
+      introvertExtrovert: introvertExtrovert.trim(),
+      diet: diet.trim(),
+      sleepSchedule: sleepSchedule.trim(),
       describeYourself: describeYourself.trim(),
       perfectDay: perfectDay.trim(),
       lookingForNote: lookingForNote.trim(),
@@ -291,6 +309,74 @@ export default function ProfilePage() {
               </div>
             </div>
 
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] pt-1">Lifestyle &amp; Personality</p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div>
+                <label htmlFor="p-religion" className="block text-xs font-medium text-[#475569] mb-1">Religion / Beliefs</label>
+                <select id="p-religion" value={religion} onChange={(e) => setReligion(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select religion</option>
+                  <option>Hindu</option>
+                  <option>Muslim</option>
+                  <option>Christian</option>
+                  <option>Sikh</option>
+                  <option>Jain</option>
+                  <option>Buddhist</option>
+                  <option>Spiritual</option>
+                  <option>Agnostic</option>
+                  <option>Atheist</option>
+                  <option>Prefer not to say</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-pets" className="block text-xs font-medium text-[#475569] mb-1">Pets</label>
+                <select id="p-pets" value={pets} onChange={(e) => setPets(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select pets preference</option>
+                  <option>Yes — have a pet</option>
+                  <option>Yes — love pets</option>
+                  <option>No pets</option>
+                  <option>Allergic to pets</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-gym" className="block text-xs font-medium text-[#475569] mb-1">Gym &amp; Fitness</label>
+                <select id="p-gym" value={gym} onChange={(e) => setGym(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select fitness routine</option>
+                  <option>Daily gym / workout</option>
+                  <option>3–5x a week</option>
+                  <option>Sometimes / active</option>
+                  <option>Not into gym</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-social" className="block text-xs font-medium text-[#475569] mb-1">Introvert / Extrovert</label>
+                <select id="p-social" value={introvertExtrovert} onChange={(e) => setIntrovertExtrovert(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select energy type</option>
+                  <option>Introvert</option>
+                  <option>Ambivert</option>
+                  <option>Extrovert</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-diet" className="block text-xs font-medium text-[#475569] mb-1">Food / Diet</label>
+                <select id="p-diet" value={diet} onChange={(e) => setDiet(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select diet</option>
+                  <option>Vegetarian</option>
+                  <option>Non-Veg</option>
+                  <option>Eggetarian</option>
+                  <option>Vegan</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="p-sleep" className="block text-xs font-medium text-[#475569] mb-1">Sleep Rhythm</label>
+                <select id="p-sleep" value={sleepSchedule} onChange={(e) => setSleepSchedule(e.target.value)} className="w-full px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-sm min-h-[40px]">
+                  <option value="">Select sleep rhythm</option>
+                  <option>Early Bird</option>
+                  <option>Night Owl</option>
+                  <option>Flexible</option>
+                </select>
+              </div>
+            </div>
+
             <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B] pt-1">Appearance</p>
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
@@ -422,10 +508,46 @@ export default function ProfilePage() {
                 <p className="text-sm font-semibold text-[#0F172A]">{sections.about.style}</p>
               </div>
               <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Religion</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.religion}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Pets</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.pets}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Gym / Fitness</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.gym}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Social Type</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.introvertExtrovert}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Diet</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.diet}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B]">Sleep Rhythm</p>
+                <p className="text-sm font-semibold text-[#0F172A]">{sections.about.sleepSchedule}</p>
+              </div>
+              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
                 <p className="text-xs text-[#64748B]">Look Description</p>
                 <p className="text-xs font-medium text-[#0F172A]">{sections.about.lookDescription || 'Not specified'}</p>
               </div>
             </div>
+            {Array.isArray(user.vibeImages) && user.vibeImages.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">My Images (About)</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {user.vibeImages.map((img, idx) => (
+                    <div key={img.id || idx} className="aspect-square rounded-xl overflow-hidden border border-[#E2E8F0] bg-white">
+                      <img src={img.dataUrl} alt={`About ${idx + 1}`} className="w-full h-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {sections.about.bio && (
               <p className="text-sm text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-4">
                 &ldquo;{sections.about.bio}&rdquo;
