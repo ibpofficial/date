@@ -1,6 +1,6 @@
 // Reports ONLY true/false for each environment variable. Never returns values.
 // Safe to leave public: it exposes configuration presence, not secrets.
-const REQUIRED = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'GEMINI_API_KEY'];
+const REQUIRED = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'GEMINI_API_KEY', 'FIREBASE_SERVICE_ACCOUNT_JSON'];
 
 const REPORTED = [
   ...REQUIRED,
