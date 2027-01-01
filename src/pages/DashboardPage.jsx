@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { DAILY_QUESTION, SPARK_PROMPTS } from '../data/demoData';
 
 export default function DashboardPage() {
-  const { user, chats, addNewMatch, toggleLike } = useApp();
+  const { user, chats, toggleLike } = useApp();
   const navigate = useNavigate();
 
   const [dailyAnswer, setDailyAnswer] = useState('');
@@ -20,8 +20,7 @@ export default function DashboardPage() {
   });
 
   const handleUseSparkPrompt = () => {
-    const id = filteredChats[0] ? filteredChats[0].id : addNewMatch();
-    navigate(`/chat/${id}`);
+    navigate(filteredChats[0] ? `/chat/${filteredChats[0].id}` : '/waiting-room');
   };
 
   return (
@@ -31,7 +30,7 @@ export default function DashboardPage() {
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#E2E8F0] pb-6">
           <div className="space-y-1">
             <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#166534] text-xs font-medium">
-              Local discovery active · {user.city || 'Chicago'}
+              Local discovery active · {user.city || 'your city'}
             </span>
             <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#0F172A]">
               Discover people

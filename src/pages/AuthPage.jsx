@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { ShieldCheck, Lock, EyeOff, UserCheck, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import UnblurLogo from '../components/UnblurLogo';
@@ -11,15 +11,17 @@ export default function AuthPage() {
   const isRegister = searchParams.get('mode') === 'register';
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { user, signInWithGoogle, adminSkip } = useApp();
-  const navigate = useNavigate();
+  const { user, isAuthenticated, signInWithGoogle } = useApp();
 
   const handleGoogleAuth = async () => {
     setError('');
+    if (/Instagram|FBAN|FBAV|Line\/|; wv\)/.test(navigator.userAgent)) {
+      setError('Google blocks sign-in inside this app. Open this page in Chrome or Safari.');
+      return;
+    }
     setLoading(true);
     try {
       await signInWithGoogle();
-      navigate(user.onboardingComplete ? '/dashboard' : '/onboarding');
     } catch (err) {
       setError(err?.message || 'Google sign-in failed. Please try again.');
     } finally {
@@ -27,10 +29,9 @@ export default function AuthPage() {
     }
   };
 
-  const handleAdminSkip = () => {
-    adminSkip();
-    navigate('/dashboard');
-  };
+  if (isAuthenticated) {
+    return <Navigate to={user.onboardingComplete ? '/dashboard' : '/onboarding'} replace />;
+  }
 
   return (
     <div className="min-h-screen overflow-y-auto bg-[#F8FAFC] text-[#0F172A] flex flex-col relative">
@@ -72,7 +73,7 @@ export default function AuthPage() {
           </div>
 
           {/* Right: Clean Slate-900 Sign-In Card */}
-          <div className="lg:col-span-6 flex justify-center lg:justify-end">
+          <div className="order-first lg:order-none lg:col-span-6 flex justify-center lg:justify-end">
             <div className="bg-white border border-[#E2E8F0] rounded-xl p-7 sm:p-8 max-w-md w-full space-y-6 shadow-[0_8px_24px_rgba(15,23,42,0.06)]">
               <div className="space-y-2">
                 <div className="w-10 h-10 rounded-lg bg-[#0F172A] text-white flex items-center justify-center">
@@ -118,13 +119,6 @@ export default function AuthPage() {
                 <Link to="/" className="text-[#475569] hover:text-[#0F172A]">
                   Back to home
                 </Link>
-                <button
-                  type="button"
-                  onClick={handleAdminSkip}
-                  className="text-[#1D4ED8] hover:underline font-medium"
-                >
-                  Admin Skip (Dev Only)
-                </button>
               </div>
             </div>
           </div>
@@ -137,14 +131,14 @@ export default function AuthPage() {
               <UserCheck className="w-5 h-5 text-[#166534]" aria-hidden="true" />
               <h3 className="font-display text-lg font-semibold text-[#0F172A]">Real People Only</h3>
               <p className="text-xs text-[#475569] leading-relaxed">
-                Google login paired with live selfie &amp; ID verification keeps bots and duplicate accounts out.
+                Google sign-in, with a photo check to discourage fake accounts.
               </p>
             </div>
             <div className="card-elevated rounded-xl p-6 space-y-2">
               <EyeOff className="w-5 h-5 text-[#1D4ED8]" aria-hidden="true" />
-              <h3 className="font-display text-lg font-semibold text-[#0F172A]">Server-Blurred Previews</h3>
+              <h3 className="font-display text-lg font-semibold text-[#0F172A]">Blind by default</h3>
               <p className="text-xs text-[#475569] leading-relaxed">
-                Original photos stay private on the server until both people explicitly agree to a mutual reveal.
+                Photos stay hidden until both people agree to reveal.
               </p>
             </div>
             <div className="card-elevated rounded-xl p-6 space-y-2">

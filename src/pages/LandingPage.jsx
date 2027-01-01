@@ -5,36 +5,7 @@ import UnblurLogo from '../components/UnblurLogo';
 import AmbientHeartsBg from '../components/AmbientHeartsBg';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 
-const PREVIEW_THREADS = [
-  {
-    codename: 'The Midnight Thinker, 27',
-    city: 'Chicago',
-    score: '92%',
-    traits: ['Creative', 'Introverted'],
-    question: 'When someone goes quiet after a disagreement, what is your instinct?',
-    reply: 'Give them an hour of space, then bring them tea and ask if they want to talk or just sit.',
-  },
-  {
-    codename: 'The Free Spirit, 26',
-    city: 'Evanston',
-    score: '87%',
-    traits: ['Adventurous', 'Empathetic'],
-    question: 'What small habit in someone immediately tells you they are genuine?',
-    reply: 'How they treat waitstaff and whether they actually listen without waiting for their turn to speak.',
-  },
-  {
-    codename: 'The Quiet Explorer, 29',
-    city: 'Chicago',
-    score: '89%',
-    traits: ['Calm', 'Ambitious'],
-    question: 'What is a Sunday morning you never get tired of?',
-    reply: 'Pour-over coffee, a quiet walk along the lakefront, and cooking shakshuka with too much cumin.',
-  },
-];
-
 export default function LandingPage() {
-  const [activeIdx, setActiveIdx] = useState(0);
-  const active = PREVIEW_THREADS[activeIdx];
   const { isInstalled, showInstructions, triggerInstall } = usePwaInstall();
 
   return (
@@ -108,53 +79,6 @@ export default function LandingPage() {
           </div>
 
           {/* Interactive preview card */}
-          <div className="md:col-span-6">
-            <div className="card-elevated rounded-xl p-6 sm:p-7 space-y-5">
-              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-[#0F172A] flex items-center justify-center text-white">
-                    <Lock className="w-4 h-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <p className="text-sm font-semibold text-[#0F172A]">{active.codename}</p>
-                      <BadgeCheck className="w-4 h-4 text-[#166534]" aria-hidden="true" />
-                    </div>
-                    <p className="text-xs text-[#64748B]">{active.city} · {active.traits.join(' · ')}</p>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#DBEAFE] text-[#1D4ED8] text-xs font-medium">
-                  {active.score} match
-                </span>
-              </div>
-
-              <div className="space-y-3 text-sm">
-                <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3.5 text-[#0F172A] font-medium">
-                  {active.question}
-                </div>
-                <div className="bg-[#F1F5F9] border border-[#E2E8F0] rounded-lg p-3.5 text-[#334155] ml-6">
-                  {active.reply}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                {PREVIEW_THREADS.map((t, idx) => (
-                  <button
-                    key={t.codename}
-                    type="button"
-                    onClick={() => setActiveIdx(idx)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors min-h-[36px] ${
-                      idx === activeIdx
-                        ? 'bg-[#0F172A] text-white'
-                        : 'bg-white border border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]'
-                    }`}
-                  >
-                    {t.codename.split(',')[0]}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
         </section>
 
         {/* Three Pillars */}
@@ -182,7 +106,7 @@ export default function LandingPage() {
                 <MessageSquare className="w-5 h-5 text-[#1D4ED8]" aria-hidden="true" />
                 <h3 className="font-display text-xl font-semibold">Trust Before Connection</h3>
                 <p className="text-sm text-[#475569] leading-relaxed">
-                  Google-only login, government ID check, and live Python face verification keep bots and fakes out.
+                  Google sign-in, with a photo check to discourage fake accounts.
                 </p>
               </div>
 

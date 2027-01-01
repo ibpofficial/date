@@ -5,14 +5,8 @@ import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
 
 export default function WaitingRoomPage() {
-  const { user, addNewMatch } = useApp();
-  const navigate = useNavigate();
+  const { user } = useApp();
   const [inQueue, setInQueue] = useState(true);
-
-  const handleSimulateMatch = () => {
-    const newChatId = addNewMatch();
-    navigate(`/chat/${newChatId}`);
-  };
 
   return (
     <AppShell>
@@ -44,13 +38,6 @@ export default function WaitingRoomPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleSimulateMatch}
-              className="w-full sm:w-auto px-6 py-3 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-medium text-sm min-h-[44px] transition-colors"
-            >
-              Simulate Match Found
-            </button>
             <button
               type="button"
               onClick={() => setInQueue((v) => !v)}

@@ -89,7 +89,7 @@ export default function ProfilePage() {
                 {psych.archetype || 'Selective Night-Owl · Care-First Resolver'}
               </p>
               <p className="text-sm text-[#475569]">
-                {user.city || 'Chicago'} {user.pronouns ? `· ${user.pronouns}` : ''} · Showing {user.interestedIn}
+                {user.city || 'your city'} {user.pronouns ? `· ${user.pronouns}` : ''} · Showing {user.interestedIn}
               </p>
               {!editingAbout && (
                 <p className="text-sm text-[#0F172A] pt-1">

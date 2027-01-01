@@ -165,10 +165,10 @@ export function getCompassLabel(x, y) {
     x >= 50 && y <= 50
       ? 'Driven Dreamer'
       : x >= 50 && y > 50
-      ? 'Strategic Builder'
-      : x < 50 && y <= 50
-      ? 'Soulful Wanderer'
-      : 'Grounded Realist';
+        ? 'Strategic Builder'
+        : x < 50 && y <= 50
+          ? 'Soulful Wanderer'
+          : 'Grounded Realist';
   return `${archetype} — ${horiz} · ${vert}`;
 }
 

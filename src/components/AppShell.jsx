@@ -106,6 +106,9 @@ export default function AppShell({ children }) {
 
         {mobileOpen && (
           <nav aria-label="Mobile menu" className="md:hidden border-t border-black/10 bg-white px-4 py-3 space-y-1">
+            <Link to="/profile" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium min-h-[44px]">
+              My profile
+            </Link>
             {user.isAdmin && (
               <Link
                 to="/onboarding"
@@ -143,13 +146,13 @@ export default function AppShell({ children }) {
         )}
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 md:py-8 md:pb-8 relative z-10">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:py-8 md:pb-8 relative z-10">
         {children}
       </main>
 
       <nav
         aria-label="Mobile bottom navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#E2E8F0] bg-white"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[#E2E8F0] bg-white pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-4 h-16">
           {PRIMARY_NAV.map(({ to, label, icon: Icon }) => {

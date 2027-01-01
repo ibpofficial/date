@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AppProvider, useApp } from './context/AppContext';
 import LandingPage from './pages/LandingPage';
 import AuthPage from './pages/AuthPage';
@@ -36,6 +36,12 @@ function RequireAuthAndProfile({ children }) {
   return children;
 }
 
+function RequireChat({ children }) {
+  const { id } = useParams();
+  const { chats } = useApp();
+  return chats.some((c) => c.id === id) ? children : <Navigate to="/dms" replace />;
+}
+
 export default function App() {
   return (
     <AppProvider>
@@ -49,11 +55,11 @@ export default function App() {
           <Route path="/explore" element={<RequireAuthAndProfile><ExplorePage /></RequireAuthAndProfile>} />
           <Route path="/search" element={<RequireAuthAndProfile><SearchPage /></RequireAuthAndProfile>} />
           <Route path="/waiting-room" element={<RequireAuthAndProfile><WaitingRoomPage /></RequireAuthAndProfile>} />
-          <Route path="/chat/:id" element={<RequireAuthAndProfile><BlindChatPage /></RequireAuthAndProfile>} />
-          <Route path="/reveal/:id" element={<RequireAuthAndProfile><MutualRevealPage /></RequireAuthAndProfile>} />
+          <Route path="/chat/:id" element={<RequireAuthAndProfile><RequireChat><BlindChatPage /></RequireChat></RequireAuthAndProfile>} />
+          <Route path="/reveal/:id" element={<RequireAuthAndProfile><RequireChat><MutualRevealPage /></RequireChat></RequireAuthAndProfile>} />
           <Route path="/settings" element={<RequireAuthAndProfile><SettingsPage /></RequireAuthAndProfile>} />
           <Route path="/profile" element={<RequireAuthAndProfile><ProfilePage /></RequireAuthAndProfile>} />
-          <Route path="/profile/:id" element={<RequireAuthAndProfile><MatchDetailPage /></RequireAuthAndProfile>} />
+          <Route path="/profile/:id" element={<RequireAuthAndProfile><RequireChat><MatchDetailPage /></RequireChat></RequireAuthAndProfile>} />
           <Route path="/safety" element={<SafetyCentrePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

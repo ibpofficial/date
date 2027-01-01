@@ -6,18 +6,40 @@ import {
   getRedirectResult,
   signOut,
 } from 'firebase/auth';
-import { auth, googleProvider } from '../firebase';
-import { INITIAL_CHATS, INITIAL_USER } from '../data/demoData';
+import { get, ref, set } from 'firebase/database';
+import { auth, googleProvider, db } from '../firebase';
+import { INITIAL_USER } from '../data/demoData';
 
 const AppContext = createContext(null);
+const key = (uid) => `unblur:profile:${uid}`;
+
+async function loadProfile(uid) {
+  try {
+    const local = localStorage.getItem(key(uid));
+    if (local) return JSON.parse(local);
+  } catch { /* storage unavailable */ }
+  try {
+    const snap = await Promise.race([get(ref(db, `users/${uid}`)), new Promise((res) => setTimeout(res, 4000))]);
+    return snap?.val() || {};
+  } catch {
+    return {};
+  }
+}
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(INITIAL_USER);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
-  const [chats, setChats] = useState(INITIAL_CHATS);
+  const [chats, setChats] = useState([]);
   const [blockedIds, setBlockedIds] = useState([]);
   const [reports, setReports] = useState([]);
+
+  useEffect(() => {
+    if (!isAuthenticated || user.id === INITIAL_USER.id) return;
+    const data = JSON.stringify(user);
+    try { localStorage.setItem(key(user.id), data); } catch { /* full or blocked */ }
+    try { set(ref(db, `users/${user.id}`), JSON.parse(data)).catch(() => {}); } catch { /* invalid key */ }
+  }, [user, isAuthenticated]);
 
   useEffect(() => {
     if (!auth) {
@@ -25,15 +47,17 @@ export function AppProvider({ children }) {
       return;
     }
     getRedirectResult(auth).catch(() => {});
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        setUser((prev) => ({
-          ...prev,
+        const saved = await loadProfile(firebaseUser.uid);
+        setUser({
+          ...INITIAL_USER,
+          ...saved,
           id: firebaseUser.uid,
-          name: prev.name || firebaseUser.displayName || '',
+          name: saved.name || firebaseUser.displayName || '',
           email: firebaseUser.email || '',
           photoURL: firebaseUser.photoURL || '',
-        }));
+        });
         setIsAuthenticated(true);
       } else {
         setIsAuthenticated(false);
@@ -46,16 +70,7 @@ export function AppProvider({ children }) {
   const signInWithGoogle = async () => {
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const fbUser = result.user;
-      setUser((prev) => ({
-        ...prev,
-        id: fbUser.uid,
-        name: prev.name || fbUser.displayName || '',
-        email: fbUser.email || '',
-        photoURL: fbUser.photoURL || '',
-      }));
-      setIsAuthenticated(true);
-      return fbUser;
+      return result.user;
     } catch (err) {
       if (err?.code === 'auth/popup-blocked' || err?.code === 'auth/operation-not-supported-in-this-environment') {
         await signInWithRedirect(auth, googleProvider);
@@ -63,22 +78,6 @@ export function AppProvider({ children }) {
       }
       throw err;
     }
-  };
-
-  // Admin-only bypass for quick testing
-  const adminSkip = () => {
-    setUser((prev) => ({
-      ...prev,
-      name: prev.name || 'Admin',
-      age: prev.age || 28,
-      city: prev.city || 'Chicago, IL',
-      gender: prev.gender || 'Man',
-      interestedIn: prev.interestedIn || 'Women',
-      bio: prev.bio || 'Admin preview profile.',
-      isAdmin: true,
-      onboardingComplete: true,
-    }));
-    setIsAuthenticated(true);
   };
 
   const logout = async () => {
@@ -162,44 +161,6 @@ export function AppProvider({ children }) {
     );
   };
 
-  const addNewMatch = () => {
-    const id = `chat-${Math.floor(200 + Math.random() * 700)}`;
-    const targetGender = user.interestedIn === 'Men' ? 'Man' : 'Woman';
-    const newChat = {
-      id,
-      codename: `Amber #${id.split('-')[1]}`,
-      realName: targetGender === 'Man' ? 'Soren Lindqvist' : 'Nora Vance',
-      gender: targetGender,
-      age: 28,
-      city: user.city || 'Chicago, IL',
-      occupation: 'Ceramicist',
-      sharedInterests: ['Espresso', 'Architecture', 'Night Markets'],
-      compatibilityNote: 'Matched on your shared appreciation for slow mornings and honest conversation.',
-      revealProgress: 7,
-      messagesRequired: 15,
-      messagesSent: 1,
-      userConsentedReveal: false,
-      matchConsentedReveal: true,
-      isRevealed: false,
-      lastActive: 'Just now',
-      unreadCount: 1,
-      avatarInitials: targetGender === 'Man' ? 'SL' : 'NV',
-      avatarTone: '#E26D5C',
-      blurredImageUrl: INITIAL_CHATS[0].blurredImageUrl,
-      promptAnswer: 'I throw stoneware bowls at 6 AM before the city wakes up.',
-      messages: [
-        {
-          id: 'm-welcome',
-          sender: 'match',
-          text: 'Hi there. Your situational answers caught my eye. What is something small that always makes you trust someone?',
-          timestamp: 'Just now',
-        },
-      ],
-    };
-    setChats((prev) => [newChat, ...prev]);
-    return id;
-  };
-
   const blockChat = (chatId) => {
     setBlockedIds((prev) => [...prev, chatId]);
   };
@@ -220,7 +181,6 @@ export function AppProvider({ children }) {
         isAuthenticated,
         authLoading,
         signInWithGoogle,
-        adminSkip,
         logout,
         updateUser,
         chats: visibleChats,
@@ -228,7 +188,6 @@ export function AppProvider({ children }) {
         addSparkMessage,
         toggleLike,
         consentToReveal,
-        addNewMatch,
         blockChat,
         reports,
         submitReport,

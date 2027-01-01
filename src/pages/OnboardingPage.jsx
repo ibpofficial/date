@@ -96,28 +96,6 @@ export default function OnboardingPage() {
     setTimeout(() => goTo(next), 350);
   };
 
-  const runClientSideFaceCheck = async (fileA, fileB) => {
-    const loadImg = (file) =>
-      new Promise((resolve, reject) => {
-        const img = new Image();
-        const url = URL.createObjectURL(file);
-        img.onload = () => {
-          URL.revokeObjectURL(url);
-          resolve(img);
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          reject(new Error('Invalid image'));
-        };
-        img.src = url;
-      });
-    const [imgA, imgB] = await Promise.all([loadImg(fileA), loadImg(fileB)]);
-    if (imgA.width < 50 || imgA.height < 50 || imgB.width < 50 || imgB.height < 50) {
-      return { verified: false, message: 'Uploaded images are too small.' };
-    }
-    return { verified: true, message: 'Face verified (instant check). Both photos are ready.' };
-  };
-
   const handleVerifyFace = async () => {
     setError('');
     if (!idFile || !selfieFile) {
@@ -130,7 +108,7 @@ export default function OnboardingPage() {
       const formData = new FormData();
       formData.append('id_image', idFile);
       formData.append('live_selfie', selfieFile);
-      const res = await fetch('http://localhost:8000/api/verify-face', {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}/api/verify-face`, {
         method: 'POST',
         body: formData,
       });
@@ -141,12 +119,7 @@ export default function OnboardingPage() {
           : { verified: false, message: data.detail || 'Verification failed.' }
       );
     } catch {
-      try {
-        const fallback = await runClientSideFaceCheck(idFile, selfieFile);
-        setFaceStatus(fallback);
-      } catch {
-        setFaceStatus({ verified: false, message: 'Please upload valid JPG/PNG images.' });
-      }
+      setFaceStatus({ verified: false, unavailable: true, message: 'Photo check is unavailable right now. You can continue as unverified.' });
     } finally {
       setVerifyingFace(false);
     }
@@ -157,32 +130,20 @@ export default function OnboardingPage() {
       setError('Please enter your name, age (18+), and city.');
       return;
     }
-    if (!faceStatus?.verified) {
-      setError('Please verify your face match before continuing (or use Admin Skip).');
+    if (!faceStatus?.verified && !faceStatus?.unavailable) {
+      setError('Please verify your face match before continuing.');
       return;
     }
     goTo(1);
   };
 
-  const handleAdminSkip = () => {
-    setError('');
-    if (screen === 8) goTo(85);
-    else if (screen === 85) goTo(9);
-    else if (screen === 16) goTo(17);
-    else if (screen === 17) {
-      setChapter2Done(true);
-      goTo(99);
-    } else if (screen < 17) goTo(screen + 1);
-    else handleConfirmVibe({ archetype: 'Driven Night-Owl · Care-First Resolver', ...vibe });
-  };
-
   const handleConfirmVibe = (payload) => {
     updateUser({
-      name: name.trim() || user.name || 'Alex',
-      age: Number(age) || user.age || 25,
+      name: name.trim() || user.name,
+      age: Number(age) || user.age,
       gender,
       interestedIn,
-      city: city.trim() || user.city || 'Chicago',
+      city: city.trim() || user.city || '',
       looks: {
         height,
         build,
@@ -190,7 +151,7 @@ export default function OnboardingPage() {
         lookDescription: lookDescription.trim(),
       },
       profilePhotosCount: (idFile ? 1 : 0) + extraPhotos.length,
-      verificationLevel: 'Level 2 — Identity Checked',
+      verificationLevel: faceStatus?.verified ? 'Level 2 — Photo matched' : 'Level 1 — Registered',
       psychologyProfile: payload,
       onboardingComplete: true,
     });
@@ -290,14 +251,6 @@ export default function OnboardingPage() {
                   Home
                 </Link>
               )}
-              <button
-                type="button"
-                onClick={handleAdminSkip}
-                className={`text-xs font-semibold hover:underline ${isMidnight ? 'text-indigo-300' : 'text-blue-700'
-                  }`}
-              >
-                Admin Skip
-              </button>
             </div>
           </div>
         </div>

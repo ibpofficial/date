@@ -233,3 +233,8 @@ MIT License, Copyright (c) PriyanshuGupta28 (Priyanshu Gupta)
     scroll-behavior: auto !important;
   }
 }
+
+html, body { overflow-x: clip; }
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px !important; }
+}
