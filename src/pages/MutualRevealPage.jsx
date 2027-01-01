@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { Lock, Unlock, ArrowLeft, ShieldAlert, Clock } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { useApp } from '../context/AppContext';
-import { auth } from '../firebase';
+import { get, ref } from 'firebase/database';
+import { auth, db } from '../firebase';
 
 const GRANT_DURATIONS = [
   { label: '5 min', mins: 5 },
@@ -33,7 +34,18 @@ export default function MutualRevealPage() {
   useEffect(() => {
     let active = true;
     async function loadOriginals() {
-      if (!otherGrantActive || !chat?.photoIds?.length || !auth?.currentUser) {
+      if (!otherGrantActive || !auth?.currentUser || !chat?.otherUid) {
+        if (active) setOriginalUrls([]);
+        return;
+      }
+      let photoIds = Array.isArray(chat.photoIds) ? chat.photoIds.filter(Boolean) : [];
+      if (photoIds.length === 0 && db) {
+        const snap = await get(ref(db, `blurredPhotos/${chat.otherUid}`)).catch(() => null);
+        if (snap?.exists()) {
+          photoIds = Object.keys(snap.val() || {});
+        }
+      }
+      if (photoIds.length === 0) {
         if (active) setOriginalUrls([]);
         return;
       }
@@ -45,7 +57,7 @@ export default function MutualRevealPage() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ targetUid: chat.otherUid, photoIds: chat.photoIds }),
+          body: JSON.stringify({ targetUid: chat.otherUid, photoIds }),
         });
         if (!res.ok) return;
         const data = await res.json();

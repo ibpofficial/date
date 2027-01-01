@@ -167,6 +167,7 @@ export default function BlindChatPage() {
   const [showTimedImage, setShowTimedImage] = useState(false);
   const [grantedImageUrls, setGrantedImageUrls] = useState([]);
   const [grantedImageIdx, setGrantedImageIdx] = useState(0);
+  const [grantedImageError, setGrantedImageError] = useState('');
   const [shieldBlurred, setShieldBlurred] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [emojiCategory, setEmojiCategory] = useState('smileys');
@@ -880,20 +881,19 @@ export default function BlindChatPage() {
 
         const handleOpenGrantedImage = async () => {
           if (!otherGrantActive) return;
+          setShieldBlurred(false);
+          setGrantedImageError('');
           let resolvedPhotoIds = Array.isArray(chat.photoIds) ? chat.photoIds.filter(Boolean) : [];
-          let blurredMap = {};
 
-          if (db) {
+          if (resolvedPhotoIds.length === 0 && db) {
             const snap = await get(ref(db, `blurredPhotos/${chat.otherUid}`)).catch(() => null);
             if (snap?.exists()) {
-              blurredMap = snap.val() || {};
-              if (resolvedPhotoIds.length === 0) {
-                resolvedPhotoIds = Object.keys(blurredMap);
-              }
+              resolvedPhotoIds = Object.keys(snap.val() || {});
             }
           }
 
           let urls = [];
+          let errMsg = '';
           if (resolvedPhotoIds.length && auth?.currentUser) {
             try {
               const token = await auth.currentUser.getIdToken();
@@ -905,23 +905,20 @@ export default function BlindChatPage() {
                 },
                 body: JSON.stringify({ targetUid: chat.otherUid, photoIds: resolvedPhotoIds }),
               });
-              if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data?.signedUrls)) {
-                  urls = data.signedUrls.filter(Boolean);
-                }
+              const data = await res.json().catch(() => ({}));
+              if (res.ok && Array.isArray(data?.signedUrls)) {
+                urls = data.signedUrls.filter(Boolean);
+              } else {
+                errMsg = data?.error || 'Could not load private photos.';
               }
             } catch {
-              // Fall back to server-saved blurred photos only (never profile avatar)
+              errMsg = 'Could not load private photos. Please try again.';
             }
-          }
-
-          if (urls.length === 0) {
-            urls = Object.values(blurredMap).filter(Boolean);
           }
 
           setGrantedImageUrls(urls);
           setGrantedImageIdx(0);
+          setGrantedImageError(errMsg);
           setShowTimedImage(true);
         };
 
@@ -1082,7 +1079,9 @@ export default function BlindChatPage() {
                       )}
                     </div>
                   ) : (
-                    <p className="text-sm text-[#64748B] py-12">No private image uploaded by {chat.codename} yet.</p>
+                    <p className="text-sm text-[#64748B] py-12">
+                      {grantedImageError || `No private image uploaded by ${chat.codename} yet.`}
+                    </p>
                   )}
                   <p className="text-[11px] text-[#64748B]">
                     Only you can view this image during the allowed time window.
