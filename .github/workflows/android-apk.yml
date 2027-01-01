@@ -43,7 +43,9 @@ jobs:
 
       - name: Print Debug SHA-1
         working-directory: android
-        run: ./gradlew signingReport | grep -E "Variant: debug$|SHA1:|SHA-1:" | head -n 5 || true
+        run: |
+          ./gradlew signingReport > signing.txt || true
+          grep -i "sha1" signing.txt | head -n 2 || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
